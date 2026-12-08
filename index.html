@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mural Stand-by v3.3 — Revisão Visual & Sticky Notes</title>
+  <title>Mural Stand-by v3.4 — Revisão Visual & Sticky Notes</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -232,7 +232,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-sm font-semibold tracking-tight text-ink">Mural Stand-by</h1>
-            <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-accent/15 border border-accent/30 text-accent">v3.3</span>
+            <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-accent/15 border border-accent/30 text-accent">v3.4</span>
           </div>
           <p class="text-[11px] text-inkMuted hidden sm:block">Sequencial no conteúdo • Aleatório entre Decks</p>
         </div>
@@ -1031,6 +1031,10 @@
               await signInAnonymously(fbAuth);
             }
           } catch (authErr) {
+            if (authErr?.code === 'auth/api-key-not-valid') {
+              localStorage.removeItem('mural_firebase_config');
+              throw new Error('Chave apiKey inválida no Firebase. Abra Nuvem → Avançado, cole o firebaseConfig direto do console do Firebase e clique em Conectar.');
+            }
             console.warn('Aviso de autenticação anônima:', authErr?.code || authErr);
           }
         }
@@ -1047,79 +1051,47 @@
         updateCloudUI(true, googleUser?.email || workspaceCode);
         return { ok: true };
       } catch (err) {
-        console.error('Falha ao conectar Firebase:', err);
-        cloudConnected = false;
-        const msg = err?.code === 'permission-denied'
-          ? 'Permissão negada no Firestore. No console do Firebase, vá em Firestore Database → Regras e deixe "allow read, write: if true;".'
-          : (err?.message || 'Erro ao conectar com o Firestore.');
-        updateCloudUI(false, '', msg);
-        return { ok: false, error: msg };
+        console.warn('Erro ao conectar Firebase:', err);
+        updateCloudUI(false);
+        return { ok: false, error: err?.message || 'Erro ao conectar ao Firestore.' };
       }
     }
 
-    async function persistDeck(deck) {
-      await localPut('decks', deck);
-      if (cloudConnected && fbDb) {
-        const slug = getWorkspaceSlug();
-        const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_decks`, deck.id);
-        await setDoc(ref, deck);
-      }
-    }
-
-    async function removeDeck(deckId) {
-      await localDelete('decks', deckId);
-      if (cloudConnected && fbDb) {
-        const slug = getWorkspaceSlug();
-        const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_decks`, deckId);
-        await deleteDoc(ref);
-      }
-    }
-
-    async function persistGlobalNote(note) {
-      await localPut('globalNotes', note);
-      if (cloudConnected && fbDb) {
-        const slug = getWorkspaceSlug();
-        const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_notes`, note.id);
-        await setDoc(ref, note);
-      }
-    }
-
-    async function removeGlobalNote(noteId) {
-      await localDelete('globalNotes', noteId);
-      if (cloudConnected && fbDb) {
-        const slug = getWorkspaceSlug();
-        const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_notes`, noteId);
-        await deleteDoc(ref);
-      }
-    }
-
-    function updateCloudUI(isConnected, code = '', customError = '') {
+    function updateCloudUI(isConnected, label = '') {
       const dot = document.getElementById('cloudDot');
       const btnLabel = document.getElementById('cloudBtnLabel');
-      const title = document.getElementById('cloudStatusTitle');
-      const desc = document.getElementById('cloudStatusDesc');
+      const statusTitle = document.getElementById('cloudStatusTitle');
+      const statusDesc = document.getElementById('cloudStatusDesc');
       const badge = document.getElementById('cloudBadge');
 
       if (isConnected) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        btnLabel.textContent = 'Nuvem Ativa';
-        title.textContent = `Conectado ao Mural "${code || getWorkspaceSlug()}"`;
-        desc.textContent = 'Todos os Decks e Post-its são salvos automaticamente na nuvem.';
-        badge.textContent = 'SYNC OK';
-        badge.className = 'px-2.5 py-1 rounded-lg font-mono font-bold bg-emerald-500/15 text-emerald-600';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        if (btnLabel) btnLabel.textContent = 'Nuvem Ativa';
+        if (statusTitle) statusTitle.textContent = `Conectado (${label || getWorkspaceSlug()})`;
+        if (statusDesc) statusDesc.textContent = 'Seus Decks e Sticky Notes estão sincronizados automaticamente.';
+        if (badge) {
+          badge.textContent = 'ONLINE';
+          badge.className = 'px-2.5 py-1 rounded-lg font-mono font-bold bg-emerald-500/15 text-emerald-600 shrink-0';
+        }
       } else {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
-        btnLabel.textContent = 'Nuvem';
-        title.textContent = customError ? 'Atenção na Configuração do Firebase:' : 'Status: Modo Local (Temporário no Canvas)';
-        desc.textContent = customError || 'Configure o Firebase abaixo para salvar automaticamente e acessar no Tablet.';
-        badge.textContent = customError ? 'ERRO' : 'LOCAL';
-        badge.className = customError
-          ? 'px-2.5 py-1 rounded-lg font-mono font-bold bg-rose-500/15 text-rose-600'
-          : 'px-2.5 py-1 rounded-lg font-mono font-bold bg-amber-500/15 text-amber-600';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        if (btnLabel) btnLabel.textContent = 'Nuvem (Local)';
+        if (statusTitle) statusTitle.textContent = 'Modo Local Ativo';
+        if (statusDesc) statusDesc.textContent = 'Conecte com Google ou verifique sua configuração Firebase.';
+        if (badge) {
+          badge.textContent = 'LOCAL';
+          badge.className = 'px-2.5 py-1 rounded-lg font-mono font-bold bg-amber-500/15 text-amber-600 shrink-0';
+        }
       }
     }
 
-    function extractFirebaseConfigSafely(rawText) {
+    function extractFirebaseConfigSafe(rawText) {
+      if (!rawText || !rawText.trim()) return DEFAULT_FIREBASE_CONFIG;
+      try {
+        const direct = JSON.parse(rawText);
+        if (direct.apiKey && direct.projectId) return direct;
+      } catch (_) {}
+
       const keys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
       const extracted = {};
       for (const k of keys) {
@@ -1127,91 +1099,431 @@
         const match = rawText.match(regex);
         if (match && match[1]) extracted[k] = match[1].trim();
       }
-      return extracted;
+      return extracted.apiKey && extracted.projectId ? extracted : null;
     }
 
     async function connectCloudFromForm() {
-      const code = document.getElementById('workspaceCodeInput').value.trim() || 'meu-mural-principal';
+      const codeInput = document.getElementById('workspaceCodeInput').value.trim() || 'meu-mural-principal';
       const rawCfg = document.getElementById('firebaseConfigInput').value.trim();
-      const parsedCfg = rawCfg ? extractFirebaseConfigSafely(rawCfg) : DEFAULT_FIREBASE_CONFIG;
+      const parsedCfg = extractFirebaseConfigSafe(rawCfg);
 
-      if (!parsedCfg.apiKey || !parsedCfg.projectId) {
-        return showToast('Não encontrei apiKey ou projectId no texto colado.');
+      if (!parsedCfg) {
+        return showToast('Configuração Firebase inválida. Verifique apiKey e projectId.');
       }
 
-      localStorage.setItem('mural_workspace_code', code);
-      if (rawCfg) localStorage.setItem('mural_firebase_config', JSON.stringify(parsedCfg));
-      const res = await initCloudConnection(parsedCfg, code, true);
+      localStorage.setItem('mural_workspace_code', codeInput);
+      if (parsedCfg.projectId !== DEFAULT_FIREBASE_CONFIG.projectId) {
+        localStorage.setItem('mural_firebase_config', JSON.stringify(parsedCfg));
+      } else {
+        localStorage.removeItem('mural_firebase_config');
+      }
+
+      fbApp = null;
+      fbAuth = null;
+      fbDb = null;
+
+      const res = await initCloudConnection(parsedCfg, getWorkspaceSlug(), true);
       if (res.ok) {
         for (const d of allDecks) await persistDeck(d);
         for (const n of globalNotes) await persistGlobalNote(n);
-        showToast('☁️ Conectado e sincronizado com o Firebase!');
         closeCloudModal();
+        showToast('Nuvem conectada e sincronizada!');
       } else {
-        showToast(res.error || 'Falha ao conectar com o Firestore.');
+        showToast(res.error || 'Falha ao conectar ao Firebase.');
+      }
+    }
+
+    async function persistDeck(deck) {
+      await localPut('decks', deck);
+      if (cloudConnected && fbDb) {
+        try {
+          const slug = getWorkspaceSlug();
+          const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_decks`, deck.id);
+          await setDoc(ref, deck);
+        } catch (err) {
+          console.warn('Erro ao salvar Deck na nuvem:', err);
+        }
+      }
+    }
+
+    async function removeDeck(deckId) {
+      await localDelete('decks', deckId);
+      if (cloudConnected && fbDb) {
+        try {
+          const slug = getWorkspaceSlug();
+          const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_decks`, deckId);
+          await deleteDoc(ref);
+        } catch (err) {
+          console.warn('Erro ao remover Deck da nuvem:', err);
+        }
+      }
+    }
+
+    async function persistGlobalNote(note) {
+      await localPut('globalNotes', note);
+      if (cloudConnected && fbDb) {
+        try {
+          const slug = getWorkspaceSlug();
+          const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_notes`, note.id);
+          await setDoc(ref, note);
+        } catch (err) {
+          console.warn('Erro ao salvar Nota na nuvem:', err);
+        }
+      }
+    }
+
+    async function removeGlobalNote(noteId) {
+      await localDelete('globalNotes', noteId);
+      if (cloudConnected && fbDb) {
+        try {
+          const slug = getWorkspaceSlug();
+          const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_notes`, noteId);
+          await deleteDoc(ref);
+        } catch (err) {
+          console.warn('Erro ao remover Nota da nuvem:', err);
+        }
       }
     }
 
     /* =========================================================================
-       3. ESTADO DA APLICAÇÃO & ZOOM INTERATIVO (PALCO, LUPA FIXA, TELA CHEIA)
+       3. ESTADO GLOBAL DA APLICAÇÃO
        ========================================================================= */
     let allDecks = [];
     let filteredDecks = [];
     let globalNotes = [];
     let activeDeckIndex = 0;
     let activeSlideIndex = 0;
-    let activeTagFilter = 'ALL';
-    let stageFillMode = 'contain'; // 'contain' ou 'fill'
-    let isNotesCollapsed = false;
-    let editingDeckId = null; // null = novo deck, string = editando deck existente
 
     let timerSeconds = 120;
     let remainingSeconds = 120;
     let isPaused = false;
-    let pausedBeforeStaticZoom = false;
     let timerIntervalId = null;
-
-    let stagedFiles = [];
-    let isAnalyzingAI = false;
+    let pausedBeforeStaticZoom = false;
     let hudHideTimeout = null;
 
-    let editorState = { scope: 'deck', noteId: null, color: 'cream', icon: 'bulb' };
+    let stagedFiles = [];
+    let editingDeckId = null;
+    let isAnalyzingAI = false;
 
-    // Estado de Zoom & Pan para os 3 viewports
+    let stageFillMode = 'contain'; // 'contain' | 'fill'
+    let notesSidebarCollapsed = false;
+
     const zoomStates = {
-      stage: { scale: 1, x: 0, y: 0, dragging: false, startX: 0, startY: 0 },
-      static: { scale: 1, x: 0, y: 0, dragging: false, startX: 0, startY: 0 },
-      rotative: { scale: 1, x: 0, y: 0, dragging: false, startX: 0, startY: 0 }
+      stage: { scale: 1, x: 0, y: 0 },
+      static: { scale: 1, x: 0, y: 0 },
+      rotative: { scale: 1, x: 0, y: 0 }
     };
 
-    function getZoomElements(target) {
-      if (target === 'stage') return { img: document.getElementById('activeSlideImg'), label: document.getElementById('stageZoomLabel'), box: document.getElementById('slideViewport') };
-      if (target === 'static') return { img: document.getElementById('staticZoomImg'), label: document.getElementById('staticZoomLabel'), box: document.getElementById('staticZoomViewport') };
-      return { img: document.getElementById('rotativeImg'), label: document.getElementById('rotativeZoomLabel'), box: document.getElementById('rotativeViewport') };
+    let currentNoteEditorContext = 'deck'; // 'deck' | 'global'
+    let editingNoteId = null;
+    let selectedEditorColor = 'cream';
+    let selectedEditorIcon = 'bulb';
+
+    /* =========================================================================
+       4. DADOS INICIAIS DE EXEMPLO (SEED) & CARREGAMENTO
+       ========================================================================= */
+    function createDemoSlideSVG(title, subtitle, bullets, accentHex) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800">
+        <rect width="1280" height="800" fill="#161920"/>
+        <rect x="36" y="36" width="1208" height="728" rx="24" fill="#1E222B" stroke="#313746" stroke-width="2"/>
+        <rect x="76" y="76" width="180" height="34" rx="17" fill="${accentHex}22" stroke="${accentHex}" stroke-width="1.5"/>
+        <text x="166" y="98" fill="${accentHex}" font-family="monospace" font-size="15" font-weight="bold" text-anchor="middle">${subtitle}</text>
+        <text x="76" y="168" fill="#F3F4F6" font-family="sans-serif" font-size="40" font-weight="bold">${title}</text>
+        <line x1="76" y1="200" x2="1204" y2="200" stroke="#313746" stroke-width="2"/>
+        ${bullets.map((b, i) => `
+          <rect x="76" y="${240 + i * 155}" width="1128" height="125" rx="18" fill="#14171E" stroke="#2A303D" stroke-width="1.5"/>
+          <circle cx="122" cy="${302 + i * 155}" r="20" fill="${accentHex}33" stroke="${accentHex}" stroke-width="2"/>
+          <text x="122" y="${308 + i * 155}" fill="${accentHex}" font-family="monospace" font-size="18" font-weight="bold" text-anchor="middle">0${i + 1}</text>
+          <text x="166" y="${292 + i * 155}" fill="#F9FAFB" font-family="sans-serif" font-size="24" font-weight="bold">${b.head}</text>
+          <text x="166" y="${328 + i * 155}" fill="#9CA3AF" font-family="sans-serif" font-size="19">${b.desc}</text>
+        `).join('')}
+      </svg>`;
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    }
+
+    async function seedInitialDataIfEmpty() {
+      const existingDecks = await localGetAll('decks');
+      const existingNotes = await localGetAll('globalNotes');
+
+      if (existingDecks.length === 0 && allDecks.length === 0) {
+        const demoDeck = {
+          id: 'deck-demo-mestre',
+          title: '5 Coisas Que o Mestre Proibia os Discípulos de Fazer',
+          tag: 'Mentalidade',
+          createdAt: Date.now(),
+          slides: [
+            {
+              name: 'prancha-01.svg',
+              dataUrl: createDemoSlideSVG(
+                'Controle Emocional & Clareza Mental',
+                'PRANCHA 01 / 02',
+                [
+                  { head: 'As 3 Respirações do Galo', desc: 'Nunca responda no impulso da raiva; respire 3 vezes antes de abrir a boca.' },
+                  { head: 'Esperar a Água Turva Clarear', desc: 'Quando a mente está agitada, não decida. Espere a lama decantar.' },
+                  { head: 'Não Medir Seu Tronco Pela Régua do Outro', desc: 'Comparação constante destrói o seu ritmo próprio de crescimento.' }
+                ],
+                '#F59E0B'
+              )
+            },
+            {
+              name: 'prancha-02.svg',
+              dataUrl: createDemoSlideSVG(
+                'Paciência Estratégica & Gestão de Risco',
+                'PRANCHA 02 / 02',
+                [
+                  { head: 'Não Desenterrar as Sementes', desc: 'Ansiedade por resultados imediatos mata projetos que precisam de maturação.' },
+                  { head: 'Apostar Pedrinhas em Vez de Ouro', desc: 'Teste ideias pequenas antes de arriscar tudo o que você construiu.' },
+                  { head: 'Consistência Silenciosa', desc: 'Pequenos avanços diários superam explosões esporádicas de esforço.' }
+                ],
+                '#10B981'
+              )
+            }
+          ],
+          notes: [
+            { id: 'n-demo-1', text: 'Eu espero a água turva clarear antes de tomar decisões.', color: 'cream', icon: 'water' },
+            { id: 'n-demo-2', text: 'Hoje eu aposto pedrinhas em vez de arriscar ouro.', color: 'sage', icon: 'stones' },
+            { id: 'n-demo-3', text: 'Não desenterre as sementes para ver se já cresceram.', color: 'mist', icon: 'seed' },
+            { id: 'n-demo-4', text: 'Respire 3 vezes antes de reagir a qualquer provocação.', color: 'peach', icon: 'hourglass' }
+          ]
+        };
+        await persistDeck(demoDeck);
+      }
+
+      if (existingNotes.length === 0 && globalNotes.length === 0) {
+        const defaultGlobal = [
+          { id: 'gn-1', text: 'Foco no essencial: o que precisa ser concluído hoje?', color: 'cream', icon: 'target' },
+          { id: 'gn-2', text: 'Clareza vem da ação calma, nunca da pressa.', color: 'lavender', icon: 'compass' }
+        ];
+        for (const gn of defaultGlobal) await persistGlobalNote(gn);
+      }
+    }
+
+    async function loadAppState() {
+      const decks = await localGetAll('decks');
+      const notes = await localGetAll('globalNotes');
+      decks.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      allDecks = decks;
+      globalNotes = notes;
+      updateTagFilterOptions();
+      applyTagFilter(false);
+      renderGlobalNotes();
+    }
+
+    function updateTagFilterOptions() {
+      const select = document.getElementById('tagFilterSelect');
+      const currentVal = select.value;
+      const tags = [...new Set(allDecks.map(d => d.tag || 'Geral'))].sort();
+      select.innerHTML = `<option value="ALL">Todas as Tags (${allDecks.length})</option>` +
+        tags.map(t => `<option value="${escapeHTML(t)}">${escapeHTML(t)}</option>`).join('');
+      if ([...select.options].some(o => o.value === currentVal)) {
+        select.value = currentVal;
+      }
+      document.getElementById('deckCountBadge').textContent = allDecks.length;
+    }
+
+    function applyTagFilter(resetIdx = true) {
+      const selectedTag = document.getElementById('tagFilterSelect').value;
+      filteredDecks = selectedTag === 'ALL'
+        ? [...allDecks]
+        : allDecks.filter(d => (d.tag || 'Geral') === selectedTag);
+
+      if (resetIdx || activeDeckIndex >= filteredDecks.length) {
+        activeDeckIndex = 0;
+        activeSlideIndex = 0;
+      }
+      renderActiveStage();
+    }
+
+    /* =========================================================================
+       5. RENDERIZAÇÃO DO PALCO PRINCIPAL, NAVEGAÇÃO SEQUENCIAL E STICKY NOTES
+       ========================================================================= */
+    function renderActiveStage() {
+      const titleEl = document.getElementById('activeDeckTitle');
+      const tagEl = document.getElementById('activeDeckTag');
+      const badgeEl = document.getElementById('slideCounterBadge');
+      const imgEl = document.getElementById('activeSlideImg');
+      const pillsEl = document.getElementById('slidePillsContainer');
+      const rotTitle = document.getElementById('rotativeDeckTitle');
+      const rotBadge = document.getElementById('rotativeSlideBadge');
+      const rotImg = document.getElementById('rotativeImg');
+
+      if (filteredDecks.length === 0) {
+        titleEl.textContent = 'Nenhum Deck neste filtro';
+        tagEl.textContent = 'Vazio';
+        badgeEl.textContent = 'Prancha 00 / 00';
+        imgEl.src = '';
+        pillsEl.innerHTML = '';
+        renderDeckNotes([]);
+        return;
+      }
+
+      const deck = filteredDecks[activeDeckIndex];
+      if (activeSlideIndex >= deck.slides.length) activeSlideIndex = 0;
+      const slide = deck.slides[activeSlideIndex];
+
+      titleEl.textContent = deck.title;
+      tagEl.textContent = deck.tag || 'Geral';
+      const counterStr = `${String(activeSlideIndex + 1).padStart(2, '0')} / ${String(deck.slides.length).padStart(2, '0')}`;
+      badgeEl.textContent = `Prancha ${counterStr}`;
+
+      resetZoom('stage');
+      resetZoom('rotative');
+
+      imgEl.classList.remove('slide-fade');
+      void imgEl.offsetWidth;
+      imgEl.classList.add('slide-fade');
+      imgEl.src = slide.dataUrl;
+
+      if (rotTitle) rotTitle.textContent = deck.title;
+      if (rotBadge) rotBadge.textContent = counterStr;
+      if (rotImg) {
+        rotImg.classList.remove('slide-fade');
+        void rotImg.offsetWidth;
+        rotImg.classList.add('slide-fade');
+        rotImg.src = slide.dataUrl;
+      }
+
+      pillsEl.innerHTML = deck.slides.map((_, idx) => {
+        const active = idx === activeSlideIndex;
+        return `<button onclick="goToSlide(${idx})" class="h-2.5 rounded-full transition-all cursor-pointer ${active ? 'w-7 bg-accent' : 'w-2.5 bg-strokeLight hover:bg-inkMuted'}" title="Prancha ${idx + 1}"></button>`;
+      }).join('');
+
+      renderDeckNotes(deck.notes || []);
+    }
+
+    window.goToSlide = function(idx) {
+      activeSlideIndex = idx;
+      resetTimerProgress();
+      renderActiveStage();
+    };
+
+    function prevSlide() {
+      if (filteredDecks.length === 0) return;
+      const deck = filteredDecks[activeDeckIndex];
+      if (activeSlideIndex > 0) {
+        activeSlideIndex--;
+      } else {
+        activeDeckIndex = (activeDeckIndex - 1 + filteredDecks.length) % filteredDecks.length;
+        activeSlideIndex = filteredDecks[activeDeckIndex].slides.length - 1;
+      }
+      resetTimerProgress();
+      renderActiveStage();
+    }
+
+    function nextSlide(isAutoTick = false) {
+      if (filteredDecks.length === 0) return;
+      const deck = filteredDecks[activeDeckIndex];
+      if (activeSlideIndex < deck.slides.length - 1) {
+        // Avança sequencialmente dentro do conteúdo atual
+        activeSlideIndex++;
+        resetTimerProgress();
+        renderActiveStage();
+      } else {
+        // Terminou o conteúdo atual -> sorteia aleatoriamente outro Deck
+        nextRandomDeck(isAutoTick);
+      }
+    }
+
+    function nextRandomDeck() {
+      if (filteredDecks.length === 0) return;
+      if (filteredDecks.length === 1) {
+        activeSlideIndex = 0;
+      } else {
+        let nextIdx = activeDeckIndex;
+        while (nextIdx === activeDeckIndex) {
+          nextIdx = Math.floor(Math.random() * filteredDecks.length);
+        }
+        activeDeckIndex = nextIdx;
+        activeSlideIndex = 0;
+      }
+      resetTimerProgress();
+      renderActiveStage();
+    }
+
+    function renderDeckNotes(notes) {
+      const container = document.getElementById('deckNotesList');
+      document.getElementById('deckNotesCount').textContent = notes.length;
+      if (!notes || notes.length === 0) {
+        container.innerHTML = `<p class="col-span-full text-xs text-inkMuted italic py-4 text-center">Nenhum post-it neste Deck. Clique em "+ Post-it" para criar.</p>`;
+        return;
+      }
+      container.innerHTML = notes.map(note => buildStickyNoteHTML(note, 'deck')).join('');
+    }
+
+    function renderGlobalNotes() {
+      const container = document.getElementById('globalNotesList');
+      if (!globalNotes || globalNotes.length === 0) {
+        container.innerHTML = `<p class="col-span-full text-xs text-inkMuted italic py-4 text-center">Fixe aqui axiomas para ver o dia inteiro.</p>`;
+        return;
+      }
+      container.innerHTML = globalNotes.map(note => buildStickyNoteHTML(note, 'global')).join('');
+    }
+
+    function buildStickyNoteHTML(note, scope) {
+      const colorClass = PASTEL_COLORS.includes(note.color) ? `pastel-${note.color}` : 'pastel-cream';
+      const iconObj = SKETCH_ICONS[note.icon] || SKETCH_ICONS.bulb;
+      return `
+        <div onclick="openNoteEditor('${scope}', '${note.id}')" title="Clique para editar este post-it" class="sticky-note-card ${colorClass} p-3.5 cursor-pointer group select-none">
+          <div class="sticky-tape"></div>
+          <div class="flex items-start justify-between">
+            <div class="w-8 h-8 text-stone-800 shrink-0">${iconObj.svg}</div>
+            <button type="button" onclick="event.stopPropagation(); deleteStickyNote('${scope}', '${note.id}')" title="Excluir nota" class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-full bg-black/10 hover:bg-rose-500 hover:text-white text-stone-700 flex items-center justify-center text-xs transition cursor-pointer">×</button>
+          </div>
+          <p class="font-hand text-[17px] leading-snug text-stone-900 line-clamp-4 my-auto">
+            ${escapeHTML(note.text)}
+          </p>
+          <span class="text-[9px] font-mono text-stone-500 uppercase tracking-wider">${escapeHTML(iconObj.label)}</span>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       6. ZOOM INTERATIVO, PAN (ARRASTAR / SCROLL / SETAS) & SPLIT RESIZER
+       ========================================================================= */
+    function toggleStageFitMode() {
+      const img = document.getElementById('activeSlideImg');
+      const label = document.getElementById('fitModeLabel');
+      const hint = document.getElementById('panHintBadge');
+
+      if (stageFillMode === 'contain') {
+        stageFillMode = 'fill';
+        img.classList.remove('object-contain', 'max-h-[78vh]');
+        img.classList.add('object-cover');
+        label.textContent = 'Ajustar';
+        hint.classList.remove('hidden');
+      } else {
+        stageFillMode = 'contain';
+        img.classList.remove('object-cover');
+        img.classList.add('object-contain', 'max-h-[78vh]');
+        label.textContent = 'Preencher';
+        hint.classList.add('hidden');
+      }
+      resetZoom('stage');
     }
 
     function applyZoomTransform(target) {
+      const map = {
+        stage: { img: 'activeSlideImg', label: 'stageZoomLabel' },
+        static: { img: 'staticZoomImg', label: 'staticZoomLabel' },
+        rotative: { img: 'rotativeImg', label: 'rotativeZoomLabel' }
+      };
+      const cfg = map[target];
       const st = zoomStates[target];
-      const { img, label } = getZoomElements(target);
-      if (!img) return;
-      img.style.transform = `translate(${st.x}px, ${st.y}px) scale(${st.scale})`;
-      const canPan = st.scale > 1 || (target === 'stage' && stageFillMode === 'fill');
-      img.style.cursor = canPan ? (st.dragging ? 'grabbing' : 'grab') : 'zoom-in';
-      if (label) label.textContent = `${Math.round(st.scale * 100)}%`;
+      const img = document.getElementById(cfg.img);
+      const lbl = document.getElementById(cfg.label);
+      if (img) img.style.transform = `translate(${st.x}px, ${st.y}px) scale(${st.scale})`;
+      if (lbl) lbl.textContent = `${Math.round(st.scale * 100)}%`;
     }
 
     function adjustZoom(target, delta) {
       const st = zoomStates[target];
-      st.scale = Math.min(4.0, Math.max(1.0, +(st.scale + delta).toFixed(2)));
-      if (st.scale === 1 && !(target === 'stage' && stageFillMode === 'fill')) { st.x = 0; st.y = 0; }
+      st.scale = Math.min(3.5, Math.max(0.75, +(st.scale + delta).toFixed(2)));
+      if (st.scale === 1) { st.x = 0; st.y = 0; }
       applyZoomTransform(target);
     }
 
     function resetZoom(target) {
-      const st = zoomStates[target];
-      st.scale = 1;
-      st.x = 0;
-      st.y = 0;
+      zoomStates[target] = { scale: 1, x: 0, y: 0 };
       applyZoomTransform(target);
     }
 
@@ -1223,86 +1535,67 @@
     }
 
     function setupInteractiveZoom(target) {
-      const { box, img } = getZoomElements(target);
-      if (!box || !img) return;
+      const viewportMap = {
+        stage: 'slideViewport',
+        static: 'staticZoomViewport',
+        rotative: 'rotativeViewport'
+      };
+      const vp = document.getElementById(viewportMap[target]);
+      if (!vp) return;
 
-      // Scroll do mouse: se estiver em modo Preencher (100%), rola a imagem para cima/baixo; com Ctrl ou zoom > 1, dá zoom
-      box.addEventListener('wheel', (e) => {
+      let isDragging = false;
+      let startX = 0;
+      let startY = 0;
+
+      vp.addEventListener('wheel', (e) => {
         e.preventDefault();
-        const st = zoomStates[target];
-        if (target === 'stage' && stageFillMode === 'fill' && st.scale === 1 && !e.ctrlKey) {
-          panImageBy('stage', 0, -e.deltaY * 0.85);
+        if (target === 'stage' && stageFillMode === 'fill' && zoomStates.stage.scale === 1 && !e.ctrlKey) {
+          panImageBy('stage', 0, -e.deltaY * 0.6);
         } else {
-          const delta = e.deltaY < 0 ? 0.25 : -0.25;
+          const delta = e.deltaY < 0 ? 0.2 : -0.2;
           adjustZoom(target, delta);
         }
       }, { passive: false });
 
-      // Clique duplo alterna entre 100% e 200%
-      img.addEventListener('dblclick', (e) => {
-        e.stopPropagation();
-        const st = zoomStates[target];
-        if (st.scale > 1) resetZoom(target);
-        else { st.scale = 2.0; applyZoomTransform(target); }
-      });
-
-      // Arrastar (Pan) quando ampliado OU quando estiver em modo Preencher
-      img.addEventListener('mousedown', (e) => {
-        const st = zoomStates[target];
-        const canPan = st.scale > 1 || (target === 'stage' && stageFillMode === 'fill');
-        if (!canPan) return;
-        e.preventDefault();
-        st.dragging = true;
-        st.startX = e.clientX - st.x;
-        st.startY = e.clientY - st.y;
-        applyZoomTransform(target);
+      vp.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        isDragging = true;
+        startX = e.clientX - zoomStates[target].x;
+        startY = e.clientY - zoomStates[target].y;
       });
 
       window.addEventListener('mousemove', (e) => {
-        const st = zoomStates[target];
-        if (!st.dragging) return;
-        st.x = e.clientX - st.startX;
-        st.y = e.clientY - st.startY;
+        if (!isDragging) return;
+        zoomStates[target].x = e.clientX - startX;
+        zoomStates[target].y = e.clientY - startY;
         applyZoomTransform(target);
       });
 
       window.addEventListener('mouseup', () => {
-        const st = zoomStates[target];
-        if (st.dragging) {
-          st.dragging = false;
-          applyZoomTransform(target);
-        }
+        isDragging = false;
       });
     }
 
-    function toggleStageFitMode() {
-      const img = document.getElementById('activeSlideImg');
-      const label = document.getElementById('fitModeLabel');
-      const hint = document.getElementById('panHintBadge');
-      resetZoom('stage');
+    function toggleNotesSidebar() {
+      const notesCol = document.getElementById('notesColumn');
+      const resizer = document.getElementById('splitResizer');
+      const stageCol = document.getElementById('stageColumn');
+      notesSidebarCollapsed = !notesSidebarCollapsed;
 
-      if (stageFillMode === 'contain') {
-        stageFillMode = 'fill';
-        img.classList.remove('object-contain', 'max-h-[78vh]');
-        img.classList.add('object-cover');
-        label.textContent = 'Ajustar Inteiro';
-        hint.classList.remove('hidden');
-        applyZoomTransform('stage');
-        showToast('Modo Preencher: use scroll, setas ↑↓ ou arraste para mover.');
+      if (notesSidebarCollapsed) {
+        notesCol.classList.add('hidden');
+        resizer.classList.add('hidden');
+        resizer.classList.remove('lg:flex');
+        stageCol.style.flexBasis = '100%';
       } else {
-        stageFillMode = 'contain';
-        img.classList.remove('object-cover');
-        img.classList.add('object-contain', 'max-h-[78vh]');
-        label.textContent = 'Preencher';
-        hint.classList.add('hidden');
-        applyZoomTransform('stage');
-        showToast('Modo Ajustar Inteiro ativado.');
+        notesCol.classList.remove('hidden');
+        resizer.classList.remove('hidden');
+        resizer.classList.add('lg:flex');
+        stageCol.style.flexBasis = '68%';
+        notesCol.style.flexBasis = '32%';
       }
     }
 
-    /* =========================================================================
-       DIVISOR REDIMENSIONÁVEL & RECOLHER PAINEL DE NOTAS
-       ========================================================================= */
     function initSplitResizer() {
       const resizer = document.getElementById('splitResizer');
       const container = document.getElementById('splitContainer');
@@ -1310,424 +1603,84 @@
       const notesCol = document.getElementById('notesColumn');
       if (!resizer || !container) return;
 
-      let isResizing = false;
-
-      resizer.addEventListener('mousedown', (e) => {
-        e.preventDefault();
-        isResizing = true;
+      let dragging = false;
+      resizer.addEventListener('mousedown', () => {
+        dragging = true;
         resizer.classList.add('dragging');
-        document.body.style.cursor = 'col-resize';
       });
 
       window.addEventListener('mousemove', (e) => {
-        if (!isResizing) return;
+        if (!dragging) return;
         const rect = container.getBoundingClientRect();
-        const offsetX = e.clientX - rect.left;
-        let stagePct = (offsetX / rect.width) * 100;
-        stagePct = Math.min(82, Math.max(45, stagePct));
-        const notesPct = 100 - stagePct;
-        stageCol.style.flexBasis = `${stagePct.toFixed(1)}%`;
-        notesCol.style.flexBasis = `${notesPct.toFixed(1)}%`;
-        localStorage.setItem('mural_split_stage_pct', stagePct.toFixed(1));
+        const pct = ((e.clientX - rect.left) / rect.width) * 100;
+        const clamped = Math.min(82, Math.max(40, pct));
+        stageCol.style.flexBasis = `${clamped}%`;
+        notesCol.style.flexBasis = `${100 - clamped}%`;
       });
 
       window.addEventListener('mouseup', () => {
-        if (isResizing) {
-          isResizing = false;
+        if (dragging) {
+          dragging = false;
           resizer.classList.remove('dragging');
-          document.body.style.cursor = '';
         }
       });
-
-      const savedPct = parseFloat(localStorage.getItem('mural_split_stage_pct'));
-      if (savedPct && savedPct >= 45 && savedPct <= 82) {
-        stageCol.style.flexBasis = `${savedPct}%`;
-        notesCol.style.flexBasis = `${100 - savedPct}%`;
-      }
-    }
-
-    function toggleNotesSidebar() {
-      const stageCol = document.getElementById('stageColumn');
-      const notesCol = document.getElementById('notesColumn');
-      const resizer = document.getElementById('splitResizer');
-      const label = document.getElementById('toggleNotesLabel');
-
-      isNotesCollapsed = !isNotesCollapsed;
-      if (isNotesCollapsed) {
-        notesCol.classList.add('hidden');
-        resizer.classList.add('lg:hidden');
-        stageCol.style.flexBasis = '100%';
-        label.textContent = 'Mostrar Notas';
-        showToast('Coluna de notas recolhida — palco expandido!');
-      } else {
-        notesCol.classList.remove('hidden');
-        resizer.classList.remove('lg:hidden');
-        const savedPct = parseFloat(localStorage.getItem('mural_split_stage_pct')) || 68;
-        stageCol.style.flexBasis = `${savedPct}%`;
-        notesCol.style.flexBasis = `${100 - savedPct}%`;
-        label.textContent = 'Notas';
-      }
     }
 
     /* =========================================================================
-       4. COMPRESSÃO INTELIGENTE PARA NUVEM (MANTÉM NITIDEZ < 350KB POR SLIDE)
+       7. TEMA, EDITOR DE STICKY NOTES & IMPORTAÇÃO / EDIÇÃO DE DECKS
        ========================================================================= */
-    function compressImageDataURL(dataUrl, maxDim = 1650, quality = 0.86) {
-      return new Promise((resolve) => {
-        if (dataUrl.startsWith('data:image/svg+xml')) return resolve(dataUrl);
-        const img = new Image();
-        img.onload = () => {
-          let w = img.width;
-          let h = img.height;
-          if (w > maxDim || h > maxDim) {
-            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-            else { w = Math.round((w * maxDim) / h); h = maxDim; }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/webp', quality));
-        };
-        img.onerror = () => resolve(dataUrl);
-        img.src = dataUrl;
-      });
-    }
-
-    /* =========================================================================
-       5. SEED INICIAL (5 PROIBIÇÕES DO MESTRE — 4 STICKY NOTES)
-       ========================================================================= */
-    function generateSeedSVGDataURL(boardNum) {
-      const svg = boardNum === 1
-        ? `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="680" viewBox="0 0 1120 680">
-            <rect width="1120" height="680" fill="#FAF7F2"/>
-            <line x1="0" y1="78" x2="1120" y2="78" stroke="#E5DEC9"/><line x1="0" y1="605" x2="1120" y2="605" stroke="#E5DEC9"/>
-            <text x="48" y="48" fill="#C86D2D" font-family="monospace" font-size="14" font-weight="bold">PRANCHA 01 / 02 • CONTROLE EMOCIONAL &amp; CLAREZA</text>
-            <text x="1072" y="48" fill="#8A8174" font-family="monospace" font-size="13" text-anchor="end">CHUANG TZU &amp; LAO TSÉ</text>
-            <rect x="48" y="102" width="490" height="475" rx="16" fill="#F3EDE2" stroke="#DCD3C4" stroke-width="2"/>
-            <text x="78" y="146" fill="#C2410C" font-family="monospace" font-size="13" font-weight="bold">01. PRIMEIRA PROIBIÇÃO</text>
-            <text x="78" y="182" fill="#26231F" font-family="sans-serif" font-size="24" font-weight="bold">Responder no momento da raiva</text>
-            <text x="78" y="216" fill="#5C554B" font-family="sans-serif" font-size="15">"Quem qualquer comerciante move com uma frase é fraco."</text>
-            <rect x="78" y="248" width="430" height="122" rx="12" fill="#FAF7F2" stroke="#D6CBB8"/>
-            <text x="102" y="284" fill="#B45309" font-family="monospace" font-size="14" font-weight="bold">REGRA: AS 3 RESPIRAÇÕES DO GALO</text>
-            <text x="102" y="314" fill="#3D3832" font-family="sans-serif" font-size="14">1. Três respirações lentas antes da 1ª palavra.</text>
-            <text x="102" y="340" fill="#3D3832" font-family="sans-serif" font-size="14">2. Após a 3ª, a resposta já não parece necessária.</text>
-            <circle cx="185" cy="462" r="42" fill="#FEF7D6" stroke="#C86D2D" stroke-width="2.5"/>
-            <text x="185" y="468" fill="#26231F" font-family="monospace" font-size="17" font-weight="bold" text-anchor="middle">40 DIAS</text>
-            <text x="252" y="454" fill="#26231F" font-family="sans-serif" font-size="16" font-weight="bold">O Galo de Madeira</text>
-            <text x="252" y="478" fill="#5C554B" font-family="sans-serif" font-size="13.5">Imóvel diante da provocação alheia.</text>
-            <rect x="582" y="102" width="490" height="475" rx="16" fill="#F3EDE2" stroke="#DCD3C4" stroke-width="2"/>
-            <text x="612" y="146" fill="#0369A1" font-family="monospace" font-size="13" font-weight="bold">02. SEGUNDA PROIBIÇÃO</text>
-            <text x="612" y="182" fill="#26231F" font-family="sans-serif" font-size="24" font-weight="bold">Decidir com a água turva</text>
-            <text x="612" y="216" fill="#5C554B" font-family="sans-serif" font-size="15">"Ninguém limpa água barrenta mexendo nela."</text>
-            <rect x="612" y="248" width="430" height="122" rx="12" fill="#FAF7F2" stroke="#D6CBB8"/>
-            <text x="636" y="284" fill="#0369A1" font-family="monospace" font-size="14" font-weight="bold">REGRA DAS 24 HORAS (REPOUSO)</text>
-            <text x="636" y="314" fill="#3D3832" font-family="sans-serif" font-size="14">• Nunca decida na mesma noite em que o problema chegou.</text>
-            <text x="636" y="340" fill="#3D3832" font-family="sans-serif" font-size="14">• Durma sobre a carta. Espere a lama descer ao fundo.</text>
-            <rect x="612" y="405" width="200" height="125" rx="12" fill="#FDECE0" stroke="#E7C2A8"/>
-            <text x="712" y="450" fill="#9A3412" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle">ÁGUA AGITADA</text>
-            <text x="712" y="480" fill="#5C554B" font-family="sans-serif" font-size="12.5" text-anchor="middle">Medo, cansaço e briga</text>
-            <text x="712" y="502" fill="#5C554B" font-family="sans-serif" font-size="12.5" text-anchor="middle">= Decisão lamentada</text>
-            <rect x="854" y="405" width="188" height="125" rx="12" fill="#E3EFFB" stroke="#B6D3EE"/>
-            <text x="948" y="450" fill="#075985" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle">REPOUSO</text>
-            <text x="948" y="480" fill="#26231F" font-family="sans-serif" font-size="12.5" text-anchor="middle">A lama desce sozinha</text>
-            <text x="948" y="502" fill="#26231F" font-family="sans-serif" font-size="12.5" text-anchor="middle">= Clareza absoluta</text>
-            <text x="560" y="646" fill="#C86D2D" font-family="monospace" font-size="15" font-weight="bold" text-anchor="middle">SÍNTESE: EU ESPERO A ÁGUA CLAREAR ANTES DE AGIR.</text>
-          </svg>`
-        : `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="680" viewBox="0 0 1120 680">
-            <rect width="1120" height="680" fill="#FAF7F2"/>
-            <line x1="0" y1="78" x2="1120" y2="78" stroke="#E5DEC9"/><line x1="0" y1="605" x2="1120" y2="605" stroke="#E5DEC9"/>
-            <text x="48" y="48" fill="#15803D" font-family="monospace" font-size="14" font-weight="bold">PRANCHA 02 / 02 • RITMO PRÓPRIO, RAÍZES &amp; LEVEZA</text>
-            <text x="1072" y="48" fill="#8A8174" font-family="monospace" font-size="13" text-anchor="end">5 PROIBIÇÕES CONTRA A PRESSA</text>
-            <rect x="48" y="106" width="320" height="468" rx="16" fill="#F3EDE2" stroke="#DCD3C4" stroke-width="2"/>
-            <text x="72" y="148" fill="#6D28D9" font-family="monospace" font-size="13" font-weight="bold">03. TERCEIRA PROIBIÇÃO</text>
-            <text x="72" y="184" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">Medir seu caminho</text>
-            <text x="72" y="210" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">pelos outros</text>
-            <text x="72" y="252" fill="#5C554B" font-family="sans-serif" font-size="14">O Carvalho Torto vs. Vigas Retas:</text>
-            <text x="72" y="280" fill="#3D3832" font-family="sans-serif" font-size="13.5">• Árvores retas são cortadas cedo.</text>
-            <text x="72" y="306" fill="#3D3832" font-family="sans-serif" font-size="13.5">• A régua do outro não serve no seu tronco.</text>
-            <rect x="72" y="452" width="272" height="90" rx="12" fill="#EFE7FA" stroke="#D4C3EE"/>
-            <text x="208" y="488" fill="#5B21B6" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle">ANTÍDOTO</text>
-            <text x="208" y="514" fill="#26231F" font-family="sans-serif" font-size="13.5" text-anchor="middle">Respeite o seu ritmo orgânico.</text>
-            <rect x="400" y="106" width="320" height="468" rx="16" fill="#F3EDE2" stroke="#DCD3C4" stroke-width="2"/>
-            <text x="424" y="148" fill="#15803D" font-family="monospace" font-size="13" font-weight="bold">04. QUARTA PROIBIÇÃO</text>
-            <text x="424" y="184" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">Forçar o que ainda</text>
-            <text x="424" y="210" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">não amadureceu</text>
-            <text x="424" y="252" fill="#5C554B" font-family="sans-serif" font-size="14">Não desenterre as sementes:</text>
-            <text x="424" y="280" fill="#3D3832" font-family="sans-serif" font-size="13.5">• Algumas coisas só crescem no escuro.</text>
-            <text x="424" y="306" fill="#3D3832" font-family="sans-serif" font-size="13.5">• Quem força, estraga; quem agarra, perde.</text>
-            <rect x="424" y="452" width="272" height="90" rx="12" fill="#E4F3E8" stroke="#BBE0C6"/>
-            <text x="560" y="488" fill="#166534" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle">LAO TSÉ (CAP. 64)</text>
-            <text x="560" y="514" fill="#26231F" font-family="sans-serif" font-size="13.5" text-anchor="middle">A árvore nasce de um broto fino.</text>
-            <rect x="752" y="106" width="320" height="468" rx="16" fill="#F3EDE2" stroke="#DCD3C4" stroke-width="2"/>
-            <text x="776" y="148" fill="#B45309" font-family="monospace" font-size="13" font-weight="bold">05. QUINTA PROIBIÇÃO</text>
-            <text x="776" y="184" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">Tentar com força</text>
-            <text x="776" y="210" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">demais (Aposta Ouro)</text>
-            <text x="776" y="252" fill="#5C554B" font-family="sans-serif" font-size="14">O Arqueiro de Chuang Tzu:</text>
-            <text x="776" y="280" fill="#3D3832" font-family="sans-serif" font-size="13.5">• Aposta telhas → Perfeição</text>
-            <text x="776" y="306" fill="#3D3832" font-family="sans-serif" font-size="13.5">• Aposta ouro → Mãos tremem</text>
-            <rect x="776" y="452" width="272" height="90" rx="12" fill="#FEF7D6" stroke="#EAE0AC"/>
-            <text x="912" y="488" fill="#92400E" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle">MANTRA DE FOCO</text>
-            <text x="912" y="514" fill="#26231F" font-family="sans-serif" font-size="13.5" text-anchor="middle">"Hoje eu aposto pedrinhas."</text>
-            <text x="560" y="646" fill="#15803D" font-family="monospace" font-size="15" font-weight="bold" text-anchor="middle">TODAS AS 5 PROIBIÇÕES SÃO UMA SÓ: AGIR ANTES DE A ÁGUA CLAREAR.</text>
-          </svg>`;
-      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    }
-
-    async function seedInitialDataIfEmpty() {
-      const existingDecks = await localGetAll('decks');
-      const existingGlobal = await localGetAll('globalNotes');
-
-      if (existingDecks.length === 0) {
-        const sampleDeck = {
-          id: 'deck-seed-5-proibicoes',
-          title: '5 Coisas Que o Mestre Proibia os Discípulos de Fazer',
-          tag: 'Mentalidade',
-          createdAt: Date.now(),
-          slides: [
-            { name: 'prancha-01.svg', dataUrl: generateSeedSVGDataURL(1) },
-            { name: 'prancha-02.svg', dataUrl: generateSeedSVGDataURL(2) }
-          ],
-          notes: [
-            { id: 'n1', text: 'As 3 respirações do galo: respire 3 vezes antes de responder na raiva.', color: 'peach', icon: 'flame' },
-            { id: 'n2', text: 'Espere a água turva clarear (Regra das 24h) antes de decisões grandes.', color: 'mist', icon: 'water' },
-            { id: 'n3', text: 'Não desenterre as sementes para conferir se já criaram raiz no escuro.', color: 'sage', icon: 'seed' },
-            { id: 'n4', text: 'Antes de momentos difíceis, diga: "Hoje eu aposto pedrinhas, não ouro."', color: 'cream', icon: 'stones' }
-          ]
-        };
-        await persistDeck(sampleDeck);
-      }
-
-      if (existingGlobal.length === 0) {
-        await persistGlobalNote({
-          id: 'g1',
-          text: 'Eu espero a água clarear antes de agir.',
-          color: 'peach',
-          icon: 'hourglass'
-        });
-      }
-    }
-
-    /* =========================================================================
-       6. NAVEGAÇÃO, RENDERIZAÇÃO & STICKY NOTES
-       ========================================================================= */
-    function setTheme(theme) {
-      document.documentElement.setAttribute('data-theme', theme);
-      localStorage.setItem('mural_theme', theme);
+    function setTheme(themeName) {
+      document.documentElement.setAttribute('data-theme', themeName);
+      localStorage.setItem('mural_theme', themeName);
       const warmBtn = document.getElementById('themeWarmBtn');
       const darkBtn = document.getElementById('themeDarkBtn');
-      if (theme === 'warm') {
-        warmBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer bg-surface text-ink shadow-sm border border-stroke';
-        darkBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer text-inkMuted hover:text-ink';
+      if (themeName === 'warm') {
+        warmBtn.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer bg-surface text-ink shadow-sm border border-stroke';
+        darkBtn.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer text-inkMuted hover:text-ink';
       } else {
-        darkBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer bg-surface text-ink shadow-sm border border-stroke';
-        warmBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer text-inkMuted hover:text-ink';
+        darkBtn.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer bg-surface text-ink shadow-sm border border-stroke';
+        warmBtn.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer text-inkMuted hover:text-ink';
       }
-    }
-
-    async function loadAppState() {
-      allDecks = await localGetAll('decks');
-      allDecks.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      globalNotes = await localGetAll('globalNotes');
-      updateTagFilterOptions();
-      applyTagFilter(false);
-      renderGlobalNotes();
-    }
-
-    function updateTagFilterOptions() {
-      const select = document.getElementById('tagFilterSelect');
-      const currentVal = select.value;
-      const tags = [...new Set(allDecks.map(d => d.tag).filter(Boolean))];
-      select.innerHTML = `<option value="ALL">Todas as Tags (${allDecks.length})</option>`;
-      tags.forEach(tag => {
-        const count = allDecks.filter(d => d.tag === tag).length;
-        const opt = document.createElement('option');
-        opt.value = tag;
-        opt.textContent = `${tag} (${count})`;
-        select.appendChild(opt);
-      });
-      if ([...select.options].some(o => o.value === currentVal)) select.value = currentVal;
-    }
-
-    function applyTagFilter(resetDeck = true) {
-      activeTagFilter = document.getElementById('tagFilterSelect').value;
-      filteredDecks = activeTagFilter === 'ALL' ? [...allDecks] : allDecks.filter(d => d.tag === activeTagFilter);
-      document.getElementById('deckCountBadge').textContent = allDecks.length;
-      if (filteredDecks.length === 0) filteredDecks = [...allDecks];
-      if (resetDeck || activeDeckIndex >= filteredDecks.length) {
-        activeDeckIndex = 0;
-        activeSlideIndex = 0;
-      }
-      renderActiveStage();
-    }
-
-    function renderActiveStage() {
-      resetZoom('stage');
-      resetZoom('rotative');
-
-      if (filteredDecks.length === 0) {
-        document.getElementById('activeDeckTitle').textContent = 'Nenhum Deck cadastrado ainda';
-        document.getElementById('activeDeckTag').textContent = 'Vazio';
-        document.getElementById('slideCounterBadge').textContent = 'Prancha 00 / 00';
-        document.getElementById('activeSlideImg').src = '';
-        document.getElementById('slidePillsContainer').innerHTML = '';
-        document.getElementById('deckNotesList').innerHTML = '<p class="col-span-2 text-xs text-inkMuted">Importe um Deck para começar.</p>';
-        return;
-      }
-
-      const deck = filteredDecks[activeDeckIndex];
-      const totalSlides = deck.slides.length;
-      if (activeSlideIndex >= totalSlides) activeSlideIndex = 0;
-
-      const currentDataUrl = deck.slides[activeSlideIndex].dataUrl;
-      document.getElementById('activeDeckTag').textContent = deck.tag || 'Geral';
-      document.getElementById('activeDeckTitle').textContent = deck.title;
-      document.getElementById('slideCounterBadge').textContent = `Prancha ${String(activeSlideIndex + 1).padStart(2, '0')} / ${String(totalSlides).padStart(2, '0')}`;
-
-      const imgEl = document.getElementById('activeSlideImg');
-      imgEl.classList.remove('slide-fade');
-      void imgEl.offsetWidth;
-      imgEl.src = currentDataUrl;
-      imgEl.classList.add('slide-fade');
-
-      if (!document.getElementById('rotativeOverlay').classList.contains('hidden')) {
-        const rotImg = document.getElementById('rotativeImg');
-        rotImg.classList.remove('slide-fade');
-        void rotImg.offsetWidth;
-        rotImg.src = currentDataUrl;
-        rotImg.classList.add('slide-fade');
-        document.getElementById('rotativeDeckTitle').textContent = deck.title;
-        document.getElementById('rotativeSlideBadge').textContent = `${String(activeSlideIndex + 1).padStart(2, '0')} / ${String(totalSlides).padStart(2, '0')}`;
-      }
-
-      const pillsContainer = document.getElementById('slidePillsContainer');
-      pillsContainer.innerHTML = '';
-      deck.slides.forEach((_, idx) => {
-        const btn = document.createElement('button');
-        const isCurrent = idx === activeSlideIndex;
-        btn.className = isCurrent
-          ? 'px-2.5 py-1 rounded-lg bg-accent text-accentText font-mono text-xs font-bold shadow-sm cursor-pointer transition'
-          : 'px-2.5 py-1 rounded-lg bg-surface hover:bg-surfaceHover border border-stroke text-inkMuted font-mono text-xs cursor-pointer transition';
-        btn.textContent = String(idx + 1).padStart(2, '0');
-        btn.onclick = () => { activeSlideIndex = idx; resetTimerProgress(); renderActiveStage(); };
-        pillsContainer.appendChild(btn);
-      });
-
-      renderDeckNotes(deck);
-    }
-
-    function nextSlide(isAutoTick = false) {
-      if (filteredDecks.length === 0) return;
-      const currentDeck = filteredDecks[activeDeckIndex];
-      if (activeSlideIndex + 1 < currentDeck.slides.length) {
-        activeSlideIndex++;
-        resetTimerProgress();
-        renderActiveStage();
-      } else {
-        nextRandomDeck(isAutoTick);
-      }
-    }
-
-    function prevSlide() {
-      if (filteredDecks.length === 0) return;
-      if (activeSlideIndex > 0) {
-        activeSlideIndex--;
-        resetTimerProgress();
-        renderActiveStage();
-      } else {
-        showToast('Você já está na Prancha 01 deste conteúdo.');
-      }
-    }
-
-    function nextRandomDeck(isAutoTick = false) {
-      if (filteredDecks.length === 0) return;
-      if (filteredDecks.length === 1) {
-        activeSlideIndex = 0;
-        resetTimerProgress();
-        renderActiveStage();
-        if (!isAutoTick) showToast('Reiniciando Deck na Prancha 01');
-        return;
-      }
-      let randomIdx = activeDeckIndex;
-      while (randomIdx === activeDeckIndex) {
-        randomIdx = Math.floor(Math.random() * filteredDecks.length);
-      }
-      activeDeckIndex = randomIdx;
-      activeSlideIndex = 0;
-      resetTimerProgress();
-      renderActiveStage();
-      showToast(`Próximo Deck: ${filteredDecks[activeDeckIndex].title}`);
-    }
-
-    function buildStickyNoteHTML(note, scope) {
-      const colorClass = `pastel-${note.color || 'cream'}`;
-      const iconObj = SKETCH_ICONS[note.icon] || SKETCH_ICONS.bulb;
-      return `
-        <div onclick="openNoteEditor('${scope}', '${note.id}')" title="Clique para editar" class="group sticky-note-card ${colorClass} p-3.5 cursor-pointer select-none">
-          <div class="sticky-tape"></div>
-          <div class="flex items-start justify-between">
-            <div class="w-8 h-8 text-stone-800/90 shrink-0">${iconObj.svg}</div>
-            <button onclick="event.stopPropagation(); deleteStickyNote('${scope}', '${note.id}')" title="Remover post-it" class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-full bg-black/10 hover:bg-rose-600 hover:text-white text-stone-700 flex items-center justify-center text-xs transition cursor-pointer">×</button>
-          </div>
-          <p class="font-hand text-[16.5px] leading-[1.2] text-stone-900 line-clamp-5 my-auto pt-1">${escapeHTML(note.text)}</p>
-          <span class="text-[9px] font-mono uppercase tracking-wider text-stone-500/80">${iconObj.label}</span>
-        </div>
-      `;
-    }
-
-    function renderDeckNotes(deck) {
-      const container = document.getElementById('deckNotesList');
-      const notes = deck.notes || [];
-      document.getElementById('deckNotesCount').textContent = notes.length;
-      if (notes.length === 0) {
-        container.innerHTML = `<p class="col-span-2 text-xs text-inkMuted italic py-3">Nenhum post-it neste Deck. Clique em "+ Post-it" para criar.</p>`;
-        return;
-      }
-      container.innerHTML = notes.map(n => buildStickyNoteHTML(n, 'deck')).join('');
-    }
-
-    function renderGlobalNotes() {
-      const container = document.getElementById('globalNotesList');
-      if (globalNotes.length === 0) {
-        container.innerHTML = `<p class="col-span-2 text-xs text-inkMuted italic py-3">Fixe axiomas permanentes para manter sempre à vista.</p>`;
-        return;
-      }
-      container.innerHTML = globalNotes.map(n => buildStickyNoteHTML(n, 'global')).join('');
     }
 
     function initNoteIconGrid() {
       const grid = document.getElementById('noteIconGrid');
+      if (!grid) return;
       grid.innerHTML = Object.entries(SKETCH_ICONS).map(([key, item]) => `
-        <button type="button" onclick="setEditorIcon('${key}')" data-icon="${key}" title="${item.label}" class="p-2 rounded-xl bg-base hover:bg-surfaceHover border border-stroke flex flex-col items-center gap-1 text-ink transition cursor-pointer">
+        <button type="button" onclick="setEditorIcon('${key}')" data-icon="${key}" title="${item.label}" class="p-2 rounded-xl border border-stroke bg-base hover:bg-surfaceHover flex flex-col items-center gap-1 text-ink cursor-pointer transition">
           <div class="w-6 h-6">${item.svg}</div>
-          <span class="text-[9px] font-mono text-inkMuted truncate w-full text-center">${item.label.split(' ')[0]}</span>
+          <span class="text-[9px] font-mono truncate max-w-full">${item.label}</span>
         </button>
       `).join('');
     }
 
     function openNoteEditor(scope, noteId = null) {
-      editorState.scope = scope;
-      editorState.noteId = noteId;
-      let existingNote = null;
+      currentNoteEditorContext = scope;
+      editingNoteId = noteId;
+      let existing = null;
+
       if (noteId) {
-        existingNote = scope === 'deck'
-          ? (filteredDecks[activeDeckIndex]?.notes || []).find(n => n.id === noteId)
-          : globalNotes.find(n => n.id === noteId);
+        if (scope === 'deck' && filteredDecks[activeDeckIndex]) {
+          existing = (filteredDecks[activeDeckIndex].notes || []).find(n => n.id === noteId);
+        } else if (scope === 'global') {
+          existing = globalNotes.find(n => n.id === noteId);
+        }
       }
-      document.getElementById('noteEditorTitle').textContent = existingNote ? 'Editar Sticky Note' : (scope === 'deck' ? 'Novo Post-it neste Deck' : 'Novo Post-it Fixo');
-      document.getElementById('noteEditorInput').value = existingNote ? existingNote.text : '';
-      setEditorColor(existingNote ? existingNote.color : (scope === 'deck' ? 'cream' : 'peach'));
-      setEditorIcon(existingNote ? existingNote.icon : 'bulb');
+
+      document.getElementById('noteEditorTitle').textContent = existing ? 'Editar Sticky Note' : (scope === 'deck' ? 'Novo Post-it neste Deck' : 'Fixar Nota no Mural Geral');
+      document.getElementById('noteEditorInput').value = existing ? existing.text : '';
+      setEditorColor(existing?.color || 'cream');
+      setEditorIcon(existing?.icon || 'bulb');
       updateNoteLivePreview();
       document.getElementById('noteEditorModal').classList.remove('hidden');
-      document.getElementById('noteEditorInput').focus();
     }
 
-    function closeNoteEditor() { document.getElementById('noteEditorModal').classList.add('hidden'); }
+    function closeNoteEditor() {
+      document.getElementById('noteEditorModal').classList.add('hidden');
+    }
 
     function setEditorColor(color) {
-      editorState.color = color;
+      selectedEditorColor = color;
       document.querySelectorAll('#noteColorGrid button').forEach(btn => {
         btn.classList.toggle('ring-2', btn.dataset.color === color);
         btn.classList.toggle('ring-accent', btn.dataset.color === color);
@@ -1736,46 +1689,53 @@
     }
 
     function setEditorIcon(iconKey) {
-      editorState.icon = iconKey;
+      selectedEditorIcon = iconKey;
       document.querySelectorAll('#noteIconGrid button').forEach(btn => {
-        const active = btn.dataset.icon === iconKey;
-        btn.classList.toggle('border-accent', active);
-        btn.classList.toggle('bg-accent/10', active);
+        btn.classList.toggle('border-accent', btn.dataset.icon === iconKey);
+        btn.classList.toggle('bg-accent/15', btn.dataset.icon === iconKey);
       });
       updateNoteLivePreview();
     }
 
     function updateNoteLivePreview() {
-      document.getElementById('noteLivePreview').className = `sticky-note-card pastel-${editorState.color} w-48 p-4 select-none`;
-      document.getElementById('notePreviewIcon').innerHTML = (SKETCH_ICONS[editorState.icon] || SKETCH_ICONS.bulb).svg;
-      document.getElementById('notePreviewText').textContent = document.getElementById('noteEditorInput').value.trim() || 'Escreva um axioma curto para lembrar...';
+      const preview = document.getElementById('noteLivePreview');
+      const textEl = document.getElementById('notePreviewText');
+      const iconEl = document.getElementById('notePreviewIcon');
+      const val = document.getElementById('noteEditorInput').value.trim();
+
+      preview.className = `sticky-note-card pastel-${selectedEditorColor} w-48 p-4 select-none`;
+      textEl.textContent = val || 'Escreva um axioma curto para lembrar...';
+      iconEl.innerHTML = (SKETCH_ICONS[selectedEditorIcon] || SKETCH_ICONS.bulb).svg;
     }
 
     async function saveNoteFromEditor() {
       const text = document.getElementById('noteEditorInput').value.trim();
       if (!text) return showToast('Digite o texto do post-it.');
-      const notePayload = {
-        id: editorState.noteId || `${editorState.scope}-${Date.now()}`,
+
+      const noteObj = {
+        id: editingNoteId || `note-${Date.now()}`,
         text,
-        color: editorState.color,
-        icon: editorState.icon
+        color: selectedEditorColor,
+        icon: selectedEditorIcon
       };
-      if (editorState.scope === 'deck') {
-        if (filteredDecks.length === 0) return;
+
+      if (currentNoteEditorContext === 'deck') {
         const deck = filteredDecks[activeDeckIndex];
+        if (!deck) return;
         deck.notes = deck.notes || [];
-        const idx = deck.notes.findIndex(n => n.id === notePayload.id);
-        if (idx !== -1) deck.notes[idx] = notePayload;
-        else deck.notes.unshift(notePayload);
+        const idx = deck.notes.findIndex(n => n.id === noteObj.id);
+        if (idx !== -1) deck.notes[idx] = noteObj;
+        else deck.notes.push(noteObj);
         await persistDeck(deck);
-        renderDeckNotes(deck);
+        renderDeckNotes(deck.notes);
       } else {
-        const idx = globalNotes.findIndex(n => n.id === notePayload.id);
-        if (idx !== -1) globalNotes[idx] = notePayload;
-        else globalNotes.unshift(notePayload);
-        await persistGlobalNote(notePayload);
+        const idx = globalNotes.findIndex(n => n.id === noteObj.id);
+        if (idx !== -1) globalNotes[idx] = noteObj;
+        else globalNotes.push(noteObj);
+        await persistGlobalNote(noteObj);
         renderGlobalNotes();
       }
+
       closeNoteEditor();
       showToast('Post-it salvo!');
     }
@@ -1783,9 +1743,10 @@
     async function deleteStickyNote(scope, noteId) {
       if (scope === 'deck') {
         const deck = filteredDecks[activeDeckIndex];
+        if (!deck) return;
         deck.notes = (deck.notes || []).filter(n => n.id !== noteId);
         await persistDeck(deck);
-        renderDeckNotes(deck);
+        renderDeckNotes(deck.notes);
       } else {
         globalNotes = globalNotes.filter(n => n.id !== noteId);
         await removeGlobalNote(noteId);
@@ -1794,26 +1755,20 @@
       showToast('Post-it removido.');
     }
 
-    /* =========================================================================
-       7. CRIAR & EDITAR DECK (UPLOAD + CTRL+V + REORDENAR SLIDES + GEMINI AI)
-       ========================================================================= */
     function openImportModal(deckToEdit = null) {
       editingDeckId = deckToEdit ? deckToEdit.id : null;
-      const modalTitle = document.getElementById('importModalTitle');
-      const saveBtn = document.getElementById('saveDeckBtn');
+      window._aiSuggestedNoteIcons = null;
 
       if (deckToEdit) {
-        modalTitle.textContent = `Editar Deck: ${deckToEdit.title}`;
-        saveBtn.textContent = 'Salvar Alterações do Deck';
+        document.getElementById('importModalTitle').textContent = 'Editar Deck Existente';
         document.getElementById('newDeckTitle').value = deckToEdit.title || '';
         document.getElementById('newDeckTag').value = deckToEdit.tag || '';
         document.getElementById('newDeckNotes').value = (deckToEdit.notes || []).map(n => n.text).join('\n');
+        window._editingOriginalNotes = [...(deckToEdit.notes || [])];
         stagedFiles = deckToEdit.slides.map(s => ({ ...s }));
-        window._editingOriginalNotes = deckToEdit.notes || [];
         renderStagedPreview();
       } else {
-        modalTitle.textContent = 'Importar Novo Deck de Pranchas';
-        saveBtn.textContent = 'Salvar Deck no Mural';
+        document.getElementById('importModalTitle').textContent = 'Importar Novo Deck de Pranchas';
         document.getElementById('newDeckTitle').value = '';
         document.getElementById('newDeckTag').value = '';
         document.getElementById('newDeckNotes').value = '';
@@ -1834,7 +1789,6 @@
     function closeImportModal() {
       document.getElementById('importModal').classList.add('hidden');
       editingDeckId = null;
-      clearStagedFiles();
     }
 
     function clearStagedFiles() {
@@ -1848,17 +1802,35 @@
       return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
     }
 
+    function compressImageDataURL(dataUrl, maxWidth = 1600, quality = 0.86) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          if (img.width <= maxWidth) return resolve(dataUrl);
+          const scale = maxWidth / img.width;
+          const canvas = document.createElement('canvas');
+          canvas.width = maxWidth;
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/webp', quality));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
     document.addEventListener('paste', (e) => {
-      if (document.getElementById('importModal').classList.contains('hidden')) return;
-      const items = e.clipboardData?.items;
-      if (!items) return;
+      const modalOpen = !document.getElementById('importModal').classList.contains('hidden');
+      if (!modalOpen) return;
+      const items = e.clipboardData?.items || [];
       const pastedImages = [];
       for (const item of items) {
         if (item.type.startsWith('image/')) {
-          const blob = item.getAsFile();
-          if (blob) {
-            const nextNum = String(stagedFiles.length + pastedImages.length + 1).padStart(2, '0');
-            pastedImages.push(new File([blob], `prancha-colada-${nextNum}.png`, { type: blob.type }));
+          const file = item.getAsFile();
+          if (file) {
+            const namedFile = new File([file], `prancha-colada-${Date.now()}-${pastedImages.length + 1}.png`, { type: file.type });
+            pastedImages.push(namedFile);
           }
         }
       }
@@ -2376,18 +2348,27 @@
 
       await initLocalDB();
 
-      // Conecta automaticamente usando a configuração salva ou o projeto padrão embutido (diario-ce07d)
+      // Conecta automaticamente usando a configuração salva (se for de outro projeto) ou a padrão embutida
       let connected = false;
-      const savedFbCfg = localStorage.getItem('mural_firebase_config');
-      const targetConfig = savedFbCfg ? JSON.parse(savedFbCfg) : DEFAULT_FIREBASE_CONFIG;
+      let targetConfig = DEFAULT_FIREBASE_CONFIG;
+      try {
+        const savedFbCfg = localStorage.getItem('mural_firebase_config');
+        if (savedFbCfg) {
+          const parsedSaved = JSON.parse(savedFbCfg);
+          if (parsedSaved?.apiKey && parsedSaved?.projectId && parsedSaved.projectId !== DEFAULT_FIREBASE_CONFIG.projectId) {
+            targetConfig = parsedSaved;
+          }
+        }
+      } catch (e) {
+        localStorage.removeItem('mural_firebase_config');
+      }
+
       try {
         const res = await initCloudConnection(targetConfig, getWorkspaceSlug(), true);
         connected = res.ok;
       } catch (e) {}
 
-      if (!connected) {
-        await seedInitialDataIfEmpty();
-      }
+      await seedInitialDataIfEmpty();
       await loadAppState();
       updateTimerUI();
       startAmbientTimer();
