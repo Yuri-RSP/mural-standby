@@ -1,0 +1,2397 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="warm">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mural Stand-by v3.3 — Revisão Visual & Sticky Notes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            hand: ['Patrick Hand', 'cursive', 'sans-serif'],
+          },
+          colors: {
+            base: 'var(--bg-base)',
+            surface: 'var(--bg-surface)',
+            surfaceHover: 'var(--bg-surface-hover)',
+            stage: 'var(--bg-stage)',
+            stroke: 'var(--border-stroke)',
+            strokeLight: 'var(--border-stroke-light)',
+            ink: 'var(--text-primary)',
+            inkMuted: 'var(--text-secondary)',
+            inkSubtle: 'var(--text-subtle)',
+            accent: 'var(--accent-primary)',
+            accentHover: 'var(--accent-hover)',
+            accentText: 'var(--accent-text)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* =========================================================================
+       TOKENS DE TEMA (EYE-CARE: PAPEL QUENTE vs ESCURO SUAVE)
+       ========================================================================= */
+    :root[data-theme="warm"] {
+      --bg-base: #F2EDE4;
+      --bg-surface: #FAF7F2;
+      --bg-surface-hover: #EFE9DF;
+      --bg-stage: #E6DFD3;
+      --border-stroke: #E2DBD0;
+      --border-stroke-light: #CFC6B8;
+      --text-primary: #26231F;
+      --text-secondary: #5C554B;
+      --text-subtle: #8A8174;
+      --accent-primary: #C86D2D;
+      --accent-hover: #B35C20;
+      --accent-text: #FAF7F2;
+      --shadow-card: 0 8px 24px -6px rgba(62, 50, 35, 0.08);
+    }
+
+    :root[data-theme="dark"] {
+      --bg-base: #111318;
+      --bg-surface: #181B22;
+      --bg-surface-hover: #20242E;
+      --bg-stage: #0C0E12;
+      --border-stroke: #262B36;
+      --border-stroke-light: #353C4B;
+      --text-primary: #EAECEF;
+      --text-secondary: #9CA3AF;
+      --text-subtle: #6B7280;
+      --accent-primary: #F59E0B;
+      --accent-hover: #FBBF24;
+      --accent-text: #0F1115;
+      --shadow-card: 0 10px 30px -6px rgba(0, 0, 0, 0.45);
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .themed-card { box-shadow: var(--shadow-card); }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-stroke-light); border-radius: 9999px; }
+
+    .slide-fade {
+      animation: slideFade 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes slideFade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* =========================================================================
+       STICKY NOTES QUADRADOS COM DOBRA E FITA ADESIVA
+       ========================================================================= */
+    .sticky-note-card {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 4px 12px 22px 4px;
+      color: #26231F;
+      box-shadow: 0 6px 14px -4px rgba(45, 38, 28, 0.14), 0 2px 4px -1px rgba(45, 38, 28, 0.08);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .sticky-note-card:nth-child(odd) { transform: rotate(-0.8deg); }
+    .sticky-note-card:nth-child(even) { transform: rotate(0.8deg); }
+
+    .sticky-note-card:hover {
+      transform: rotate(0deg) translateY(-3px) scale(1.015);
+      box-shadow: 0 12px 24px -6px rgba(45, 38, 28, 0.2);
+      z-index: 10;
+    }
+
+    .sticky-note-card::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 20px;
+      height: 20px;
+      background: linear-gradient(135deg, rgba(0, 0, 0, 0.07) 48%, rgba(255, 255, 255, 0.55) 52%);
+      border-top-left-radius: 6px;
+      pointer-events: none;
+    }
+
+    .sticky-tape {
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 42px;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.45);
+      border: 1px solid rgba(0, 0, 0, 0.05);
+      border-radius: 2px;
+      pointer-events: none;
+    }
+
+    .pastel-cream    { background-color: #FEF7D6; border: 1px solid #EFE3AE; }
+    .pastel-sage     { background-color: #E4F3E8; border: 1px solid #C8E2CF; }
+    .pastel-mist     { background-color: #E3EFFB; border: 1px solid #C5DCF3; }
+    .pastel-peach    { background-color: #FDECE0; border: 1px solid #F2D2BC; }
+    .pastel-lavender { background-color: #EFE7FA; border: 1px solid #DDD0F2; }
+
+    /* Modo Stand-by Limpo */
+    body.clean-mode header.main-toolbar { display: none !important; }
+    body.clean-mode .clean-exit-pill {
+      display: inline-flex !important;
+      opacity: 0.78;
+    }
+    body.clean-mode .clean-exit-pill:hover { opacity: 1; }
+
+    /* Divisor Redimensionável (Split-View Responsivo) */
+    .split-resizer {
+      width: 10px;
+      cursor: col-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      user-select: none;
+      transition: background-color 0.2s ease;
+    }
+    .split-resizer:hover .resizer-pill,
+    .split-resizer.dragging .resizer-pill {
+      background-color: var(--accent-primary);
+      height: 56px;
+    }
+    .resizer-pill {
+      width: 4px;
+      height: 36px;
+      border-radius: 9999px;
+      background-color: var(--border-stroke-light);
+      transition: all 0.2s ease;
+    }
+
+    /* HUD Vertical na Tela Cheia Rotativa (Encostado à direita para não cobrir rodapé) */
+    .rotative-hud-vertical {
+      opacity: 0.25;
+      transform: translateX(4px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+    .rotative-active .rotative-hud-vertical,
+    .rotative-hud-vertical:hover {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .rotative-hud-top {
+      opacity: 0.35;
+      transition: opacity 0.28s ease;
+    }
+    .rotative-active .rotative-hud-top,
+    .rotative-hud-top:hover {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-base text-ink">
+
+  <!-- Barra de Progresso Ambiental (Topo absoluto) -->
+  <div class="w-full h-1 bg-stroke fixed top-0 left-0 z-50">
+    <div id="ambientProgressBar" class="h-full bg-accent transition-all duration-200 ease-linear" style="width: 0%"></div>
+  </div>
+
+  <!-- Botão Flutuante Visível para Restaurar a Barra Superior -->
+  <button id="exitCleanModeBtn" onclick="toggleCleanMode()" class="clean-exit-pill hidden fixed top-3 right-3 z-50 items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface border-2 border-accent text-xs font-mono font-semibold text-ink shadow-2xl backdrop-blur transition-all cursor-pointer">
+    <svg class="w-3.5 h-3.5 text-accent" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+    <span>Mostrar Barra Superior (ESC)</span>
+  </button>
+
+  <!-- Cabeçalho Principal Organizado em 3 Blocos Claros -->
+  <header class="main-toolbar border-b border-stroke bg-surface/95 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-[1920px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- BLOCO 1 (ESQUERDA): Identidade & Versão -->
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center text-accent">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <path d="M14 17.5h7M17.5 14v7"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm font-semibold tracking-tight text-ink">Mural Stand-by</h1>
+            <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-accent/15 border border-accent/30 text-accent">v3.3</span>
+          </div>
+          <p class="text-[11px] text-inkMuted hidden sm:block">Sequencial no conteúdo • Aleatório entre Decks</p>
+        </div>
+      </div>
+
+      <!-- BLOCO 2 (CENTRO): Ritmo + Filtro de Conteúdo + Ações de Deck -->
+      <div class="flex items-center gap-2 flex-wrap bg-base/80 border border-stroke rounded-2xl px-2.5 py-1.5">
+        <!-- Timer -->
+        <div class="flex items-center gap-1.5 pr-2 border-r border-stroke">
+          <span class="text-[11px] font-mono text-inkMuted hidden xl:inline">Ritmo:</span>
+          <select id="timerSelect" onchange="changeTimerInterval()" class="bg-surface border border-stroke text-xs font-mono text-ink rounded-lg px-2 py-1 focus:outline-none focus:border-accent cursor-pointer">
+            <option value="30">30 seg (Teste)</option>
+            <option value="60">1 min</option>
+            <option value="120" selected>2 min (Padrão)</option>
+            <option value="300">5 min</option>
+            <option value="600">10 min</option>
+            <option value="1200">20 min</option>
+            <option value="0">Manual</option>
+          </select>
+
+          <button id="pauseResumeBtn" onclick="togglePause()" title="Pausar/Retomar rotação" class="p-1.5 rounded-lg bg-surface hover:bg-surfaceHover border border-stroke text-ink transition cursor-pointer">
+            <svg id="pauseIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            <svg id="playIcon" class="w-3.5 h-3.5 hidden text-accent" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+
+          <span id="countdownLabel" class="text-xs font-mono font-semibold text-accent min-w-[44px] text-right">02:00</span>
+        </div>
+
+        <!-- Filtro & Ações de Conteúdo -->
+        <select id="tagFilterSelect" onchange="applyTagFilter()" class="bg-surface border border-stroke text-xs text-ink rounded-lg px-2.5 py-1 focus:outline-none focus:border-accent cursor-pointer">
+          <option value="ALL">Todas as Tags</option>
+        </select>
+
+        <button onclick="openImportModal(null)" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-accent hover:bg-accentHover text-accentText font-semibold text-xs transition shadow-sm cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          Novo Deck
+        </button>
+
+        <button onclick="openLibraryModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface hover:bg-surfaceHover border border-stroke text-xs font-medium text-ink transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-inkMuted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+          <span>Biblioteca</span>
+          <span id="deckCountBadge" class="px-1.5 py-0.2 rounded bg-base border border-stroke text-[11px] font-mono text-accent font-semibold">0</span>
+        </button>
+      </div>
+
+      <!-- BLOCO 3 (DIREITA): Sistema (Login Google, Nuvem, Tema, Layout Notas e Ocultar Barra) -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Botão Direto de Login com Google -->
+        <button id="googleAuthHeaderBtn" onclick="handleGoogleAuthAction()" title="Entrar com sua conta Google para sincronizar PC e Tablet" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-surface hover:bg-surfaceHover border border-stroke text-xs font-medium text-ink transition cursor-pointer shadow-xs">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+          </svg>
+          <span id="googleAuthHeaderLabel">Entrar com Google</span>
+        </button>
+
+        <button id="cloudStatusBtn" onclick="openCloudModal()" title="Configurar ou ver status do salvamento na nuvem" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-base hover:bg-surfaceHover border border-stroke text-xs font-mono text-ink transition cursor-pointer">
+          <span id="cloudDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="cloudBtnLabel">Nuvem</span>
+        </button>
+
+        <!-- Seletor de Tema -->
+        <div class="inline-flex rounded-xl bg-base border border-stroke p-0.5" title="Conforto visual">
+          <button id="themeWarmBtn" onclick="setTheme('warm')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer bg-surface text-ink shadow-sm border border-stroke">
+            <span>☀️</span>
+            <span class="hidden xl:inline">Papel</span>
+          </button>
+          <button id="themeDarkBtn" onclick="setTheme('dark')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer text-inkMuted hover:text-ink">
+            <span>🌙</span>
+            <span class="hidden xl:inline">Escuro</span>
+          </button>
+        </div>
+
+        <!-- Botão Recolher/Expandir Painel de Notas -->
+        <button id="toggleNotesDrawerBtn" onclick="toggleNotesSidebar()" title="Recolher ou expandir a coluna de Sticky Notes" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-base hover:bg-surfaceHover border border-stroke text-xs font-mono text-ink transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg>
+          <span id="toggleNotesLabel" class="hidden md:inline">Notas</span>
+        </button>
+
+        <!-- Ocultar Barra Superior -->
+        <button onclick="toggleCleanMode()" title="Ocultar barra superior para deixar em stand-by" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-base hover:bg-surfaceHover border border-stroke text-xs font-mono text-inkMuted hover:text-ink transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+          <span class="hidden xl:inline">Stand-by</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Área Principal Split-View Adaptável (Palco + Divisor Arrastável + Sticky Notes) -->
+  <main id="splitContainer" class="flex-1 max-w-[1920px] w-full mx-auto p-3 sm:p-4 flex flex-col lg:flex-row gap-3 lg:gap-0 items-stretch">
+    
+    <!-- COLUNA ESQUERDA: Palco da Prancha Ativa -->
+    <section id="stageColumn" style="flex-basis: 68%;" class="min-w-0 flex-1 flex flex-col bg-surface border border-stroke rounded-2xl overflow-hidden themed-card transition-[flex-basis] duration-75">
+      
+      <!-- Cabeçalho do Deck Ativo -->
+      <div class="px-4 py-2.5 border-b border-stroke flex flex-wrap items-center justify-between gap-2 bg-base/50">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="activeDeckTag" class="px-2.5 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-accent/15 text-accent border border-accent/25 whitespace-nowrap">
+            Mentalidade
+          </span>
+          <h2 id="activeDeckTitle" class="text-sm sm:text-base font-semibold text-ink truncate">
+            Carregando...
+          </h2>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span id="slideCounterBadge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-base border border-stroke text-ink font-medium whitespace-nowrap">
+            Prancha 01 / 01
+          </span>
+
+          <!-- Alternar Preenchimento da Área (Ajustar vs Preencher Área com Scroll/Pan) -->
+          <button id="fitModeBtn" onclick="toggleStageFitMode()" title="Alternar entre ajustar inteiro ou preencher toda a área (use scroll/setas para mover)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface hover:bg-surfaceHover border border-stroke text-xs font-mono text-ink transition cursor-pointer whitespace-nowrap">
+            <svg class="w-3.5 h-3.5 text-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+            <span id="fitModeLabel">Preencher</span>
+          </button>
+
+          <!-- Botão 1: Ampliar Fixo -->
+          <button onclick="openStaticZoom()" title="Abrir lupa estática (pausa o timer enquanto você lê)" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface hover:bg-surfaceHover border border-stroke text-xs text-ink font-medium transition cursor-pointer whitespace-nowrap">
+            <svg class="w-3.5 h-3.5 text-inkMuted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35M11 8v6M8 11h6"/></svg>
+            Ampliar Fixo
+          </button>
+
+          <!-- Botão 2: Tela Cheia Rotativa -->
+          <button onclick="openRotativeFullscreen()" title="Tela cheia com timer ativo e barra vertical discreta" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent/15 hover:bg-accent text-accent hover:text-accentText border border-accent/30 text-xs font-semibold transition cursor-pointer whitespace-nowrap">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            Tela Cheia Rotativa
+          </button>
+
+          <button onclick="nextRandomDeck()" title="Pular para outro Deck aleatório" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-base hover:bg-surfaceHover border border-stroke text-xs text-inkMuted hover:text-accent transition cursor-pointer whitespace-nowrap">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+            Sortear
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas / Imagem da Prancha (Suporta Scroll Vertical/Horizontal quando Preenchido ou Ampliado) -->
+      <div id="slideViewport" class="relative flex-1 min-h-[440px] sm:min-h-[600px] bg-stage flex items-center justify-center p-1.5 sm:p-2 overflow-hidden select-none">
+        <img id="activeSlideImg" src="" alt="Prancha visual" draggable="false" class="w-full h-full max-h-[78vh] object-contain rounded-xl shadow-md border border-stroke/60 slide-fade transition-transform duration-100 ease-out cursor-grab" />
+        
+        <!-- Dica de Navegação Vertical quando em Modo Preencher -->
+        <div id="panHintBadge" class="hidden absolute top-3 left-3 z-20 px-2.5 py-1 rounded-lg bg-surface/90 border border-stroke text-[11px] font-mono text-ink shadow backdrop-blur pointer-events-none">
+          ↕ Use o scroll, setas ↑↓ ou arraste para mover a prancha
+        </div>
+
+        <!-- Barra Flutuante de Zoom no Palco Principal -->
+        <div class="absolute bottom-3 right-3 z-20 flex items-center gap-1 bg-surface/95 border border-stroke rounded-xl px-2 py-1 shadow-lg backdrop-blur text-xs font-mono text-ink">
+          <button onclick="adjustZoom('stage', -0.25)" title="Diminuir zoom" class="w-6 h-6 rounded-lg hover:bg-surfaceHover flex items-center justify-center font-bold cursor-pointer">−</button>
+          <button onclick="resetZoom('stage')" id="stageZoomLabel" title="Centralizar e resetar zoom" class="px-1.5 py-0.5 rounded hover:bg-surfaceHover text-[11px] font-semibold text-accent cursor-pointer">100%</button>
+          <button onclick="adjustZoom('stage', 0.25)" title="Aumentar zoom" class="w-6 h-6 rounded-lg hover:bg-surfaceHover flex items-center justify-center font-bold cursor-pointer">+</button>
+          <span class="text-strokeLight mx-0.5">|</span>
+          <button onclick="openStaticZoom()" title="Abrir em janela ampliada estática" class="px-1.5 py-0.5 rounded hover:bg-surfaceHover text-[11px] text-inkMuted hover:text-ink cursor-pointer">Lupa Fixa</button>
+        </div>
+      </div>
+
+      <!-- Barra Inferior de Navegação Sequencial -->
+      <div class="px-4 py-2.5 border-t border-stroke bg-base/50 flex flex-wrap items-center justify-between gap-3">
+        <button onclick="prevSlide()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-surface hover:bg-surfaceHover border border-stroke text-xs font-medium text-ink transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+          Anterior
+        </button>
+
+        <div id="slidePillsContainer" class="flex items-center gap-1.5 flex-wrap justify-center"></div>
+
+        <button onclick="nextSlide(false)" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-surface hover:bg-surfaceHover border border-stroke text-xs font-medium text-ink transition cursor-pointer">
+          Próxima
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- DIVISOR ARRASTÁVEL ENTRE PALCO E NOTAS (DESKTOP) -->
+    <div id="splitResizer" title="Arraste para redimensionar a largura entre as pranchas e os post-its" class="hidden lg:flex split-resizer">
+      <div class="resizer-pill"></div>
+    </div>
+
+    <!-- COLUNA DIREITA: Sticky Notes Quadrados (Largura Adaptável) -->
+    <aside id="notesColumn" style="flex-basis: 32%;" class="min-w-[230px] flex flex-col gap-4 transition-[flex-basis] duration-75">
+      
+      <!-- Seção A: Sticky Notes Contextuais (3 a 6 notas do Deck Ativo) -->
+      <div class="bg-surface border border-stroke rounded-2xl p-4 flex flex-col gap-3 themed-card">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-accent shrink-0"></span>
+            <h3 class="text-xs font-mono uppercase tracking-wider text-ink font-semibold truncate">Notas deste Deck (<span id="deckNotesCount">0</span>)</h3>
+          </div>
+          <button onclick="openNoteEditor('deck')" class="text-xs font-mono font-medium px-2.5 py-1 rounded-lg bg-base hover:bg-surfaceHover border border-stroke text-accent transition cursor-pointer shrink-0">
+            + Post-it
+          </button>
+        </div>
+
+        <div id="deckNotesList" class="grid gap-3 pt-1 max-h-[480px] overflow-y-auto px-1 pb-2" style="grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));"></div>
+      </div>
+
+      <!-- Seção B: Sticky Notes Fixos (Sempre Visíveis) -->
+      <div class="bg-surface border border-stroke rounded-2xl p-4 flex flex-col gap-3 themed-card flex-1">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+            <h3 class="text-xs font-mono uppercase tracking-wider text-ink font-semibold truncate">Notas Fixas (Mural Geral)</h3>
+          </div>
+          <button onclick="openNoteEditor('global')" class="text-xs font-mono font-medium px-2.5 py-1 rounded-lg bg-base hover:bg-surfaceHover border border-stroke text-emerald-700 dark:text-emerald-400 transition cursor-pointer shrink-0">
+            + Fixar
+          </button>
+        </div>
+
+        <div id="globalNotesList" class="grid gap-3 pt-1 overflow-y-auto px-1 pb-2" style="grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));"></div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- =========================================================================
+       MODAL 1: CRIAR OU EDITAR DECK (UPLOAD + CTRL+V + REORDENAR + IA GEMINI)
+       ========================================================================= -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-surface border border-stroke rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-stroke flex items-center justify-between bg-base/40">
+        <div>
+          <h3 id="importModalTitle" class="text-base font-semibold text-ink">Importar Novo Deck de Pranchas</h3>
+          <p class="text-xs text-inkMuted">Arraste PNGs ou pressione <kbd class="px-1.5 py-0.5 rounded bg-base border border-stroke font-mono text-[10px]">CTRL + V</kbd> para adicionar/colar pranchas.</p>
+        </div>
+        <button onclick="closeImportModal()" class="p-1.5 rounded-lg hover:bg-surfaceHover text-inkMuted hover:text-ink cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex flex-col gap-4">
+        <div id="dropZone" onclick="document.getElementById('fileInput').click()" class="border-2 border-dashed border-strokeLight hover:border-accent bg-base/70 rounded-2xl p-4 text-center cursor-pointer transition relative">
+          <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" multiple class="hidden" onchange="handleFilesSelected(this.files)" />
+          <div class="flex items-center justify-center gap-3 mb-1 text-accent">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+            <span class="text-xs font-mono px-2.5 py-0.5 rounded-lg bg-accent/15 border border-accent/30 font-semibold">CTRL + V Ativo</span>
+          </div>
+          <p class="text-sm font-medium text-ink">Cole novas imagens (CTRL+V) ou clique para selecionar arquivos</p>
+          <p class="text-xs text-inkMuted mt-0.5">Você pode adicionar mais pranchas, reordenar ou editar textos abaixo.</p>
+        </div>
+
+        <div id="stagedSlidesContainer" class="hidden flex flex-col gap-2 bg-base/50 border border-stroke rounded-xl p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="stagedCountLabel" class="text-xs font-mono font-semibold text-accent">0 pranchas prontas</span>
+            <div class="flex items-center gap-2">
+              <button id="aiAnalyzeBtn" type="button" onclick="analyzeStagedWithGemini(true)" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent/15 hover:bg-accent text-accent hover:text-accentText border border-accent/30 text-xs font-mono font-semibold transition cursor-pointer">
+                <span>✨</span>
+                <span id="aiAnalyzeBtnText">Gerar 3–6 Notas com IA</span>
+              </button>
+              <button type="button" onclick="clearStagedFiles()" class="text-xs text-rose-500 hover:underline cursor-pointer">Limpar Todas</button>
+            </div>
+          </div>
+          <div id="stagedList" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 max-h-48 overflow-y-auto p-1"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-mono text-inkMuted">Título do Conteúdo</label>
+              <span id="aiStatusIndicator" class="text-[11px] font-mono text-accent hidden">✨ Extraindo 3 a 6 post-its com Gemini...</span>
+            </div>
+            <input id="newDeckTitle" type="text" placeholder="Auto-preenchido pela IA ou digite..." class="w-full bg-base border border-stroke rounded-xl px-3 py-2 text-sm text-ink focus:outline-none focus:border-accent" />
+          </div>
+          <div>
+            <label class="block text-xs font-mono text-inkMuted mb-1">Tag / Categoria</label>
+            <input id="newDeckTag" type="text" list="tagSuggestions" placeholder="Auto / Mentalidade" class="w-full bg-base border border-stroke rounded-xl px-3 py-2 text-sm text-ink focus:outline-none focus:border-accent" />
+            <datalist id="tagSuggestions">
+              <option value="Mentalidade"></option>
+              <option value="Produtividade"></option>
+              <option value="Comunicação"></option>
+              <option value="Psicologia"></option>
+              <option value="Estudos"></option>
+              <option value="Filosofia"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-mono text-inkMuted mb-1">Sticky Notes deste Deck (3 a 6 frases — 1 por linha)</label>
+          <textarea id="newDeckNotes" rows="5" placeholder="A IA vai gerar automaticamente de 3 a 6 post-its ricos ao carregar as imagens..." class="w-full bg-base border border-stroke rounded-xl p-3 text-xs text-ink placeholder-inkSubtle focus:outline-none focus:border-accent resize-none"></textarea>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-stroke bg-base/50 flex items-center justify-end gap-2.5">
+        <button onclick="closeImportModal()" class="px-4 py-2 rounded-xl border border-stroke text-xs font-medium text-inkMuted hover:bg-surfaceHover cursor-pointer">Cancelar</button>
+        <button id="saveDeckBtn" onclick="saveNewDeck()" class="px-4 py-2 rounded-xl bg-accent hover:bg-accentHover text-accentText text-xs font-semibold cursor-pointer shadow-sm">Salvar Deck no Mural</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 2: CRIAR / EDITAR STICKY NOTE ILUSTRADO
+       ========================================================================= -->
+  <div id="noteEditorModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-surface border border-stroke rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-stroke flex items-center justify-between bg-base/40">
+        <h3 id="noteEditorTitle" class="text-sm font-semibold text-ink">Novo Sticky Note Ilustrado</h3>
+        <button onclick="closeNoteEditor()" class="p-1 rounded-lg hover:bg-surfaceHover text-inkMuted hover:text-ink cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-4">
+        <div class="flex justify-center py-1">
+          <div id="noteLivePreview" class="sticky-note-card pastel-cream w-48 p-4 select-none">
+            <div class="sticky-tape"></div>
+            <div id="notePreviewIcon" class="w-9 h-9 text-stone-800"></div>
+            <p id="notePreviewText" class="font-hand text-lg leading-snug text-stone-900 line-clamp-4 my-auto">
+              Escreva um axioma curto para lembrar...
+            </p>
+            <span class="text-[10px] font-mono text-stone-500 uppercase tracking-wider">Post-it</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-mono text-inkMuted mb-1">Frase / Axioma Curto</label>
+          <textarea id="noteEditorInput" oninput="updateNoteLivePreview()" rows="2" maxlength="150" placeholder="Ex: Espere a água turva clarear antes de agir." class="w-full bg-base border border-stroke rounded-xl p-2.5 text-sm text-ink focus:outline-none focus:border-accent resize-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-mono text-inkMuted mb-1.5">Cor do Papel</label>
+          <div id="noteColorGrid" class="flex items-center gap-2.5">
+            <button type="button" onclick="setEditorColor('cream')" data-color="cream" class="w-8 h-8 rounded-lg pastel-cream ring-2 ring-accent cursor-pointer"></button>
+            <button type="button" onclick="setEditorColor('sage')" data-color="sage" class="w-8 h-8 rounded-lg pastel-sage cursor-pointer"></button>
+            <button type="button" onclick="setEditorColor('mist')" data-color="mist" class="w-8 h-8 rounded-lg pastel-mist cursor-pointer"></button>
+            <button type="button" onclick="setEditorColor('peach')" data-color="peach" class="w-8 h-8 rounded-lg pastel-peach cursor-pointer"></button>
+            <button type="button" onclick="setEditorColor('lavender')" data-color="lavender" class="w-8 h-8 rounded-lg pastel-lavender cursor-pointer"></button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-mono text-inkMuted mb-1.5">Desenho Sketchnote</label>
+          <div id="noteIconGrid" class="grid grid-cols-5 gap-2"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-stroke bg-base/50 flex items-center justify-end gap-2">
+        <button onclick="closeNoteEditor()" class="px-3.5 py-1.5 rounded-xl border border-stroke text-xs font-medium text-inkMuted hover:bg-surfaceHover cursor-pointer">Cancelar</button>
+        <button onclick="saveNoteFromEditor()" class="px-4 py-1.5 rounded-xl bg-accent hover:bg-accentHover text-accentText text-xs font-semibold cursor-pointer">Salvar Post-it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 3: BIBLIOTECA DE DECKS & BACKUP
+       ========================================================================= -->
+  <div id="libraryModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-surface border border-stroke rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-stroke flex flex-wrap items-center justify-between gap-3 bg-base/40">
+        <div>
+          <h3 class="text-base font-semibold text-ink">Biblioteca de Decks (<span id="libraryTotalCount">0</span>)</h3>
+          <p class="text-xs text-inkMuted">Gerencie seus conteúdos ou faça backup local em JSON.</p>
+        </div>
+        <button onclick="closeLibraryModal()" class="p-1.5 rounded-lg hover:bg-surfaceHover text-inkMuted hover:text-ink cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="px-5 py-3 bg-base border-b border-stroke flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-mono text-inkMuted">Backup Portátil (PC ↔ Tablet):</span>
+        <div class="flex items-center gap-2">
+          <button onclick="exportBackupJSON()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface hover:bg-surfaceHover border border-stroke text-xs text-ink font-medium transition cursor-pointer">
+            Exportar Backup (.json)
+          </button>
+          <button onclick="document.getElementById('backupFileInput').click()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface hover:bg-surfaceHover border border-stroke text-xs text-ink font-medium transition cursor-pointer">
+            Restaurar Backup (.json)
+          </button>
+          <input id="backupFileInput" type="file" accept=".json" class="hidden" onchange="importBackupJSON(this.files[0])" />
+        </div>
+      </div>
+
+      <div id="libraryList" class="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 4: PERSISTÊNCIA AUTOMÁTICA NA NUVEM (FIREBASE FIRESTORE SYNC)
+       ========================================================================= -->
+  <div id="cloudModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-surface border border-stroke rounded-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-stroke flex items-center justify-between bg-base/40">
+        <div>
+          <h3 class="text-base font-semibold text-ink">Salvamento Automático na Nuvem (Firebase)</h3>
+          <p class="text-xs text-inkMuted">Nunca perca seus Decks ao fechar o Canvas e sincronize PC + Tablet.</p>
+        </div>
+        <button onclick="closeCloudModal()" class="p-1.5 rounded-lg hover:bg-surfaceHover text-inkMuted hover:text-ink cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex flex-col gap-4 text-xs">
+        <div id="cloudStatusBanner" class="p-3 rounded-xl bg-base border border-stroke flex items-center justify-between gap-3">
+          <div>
+            <p id="cloudStatusTitle" class="font-semibold text-ink">Conectando ao Firebase...</p>
+            <p id="cloudStatusDesc" class="text-inkMuted mt-0.5">Seu projeto Firebase já está pré-configurado.</p>
+          </div>
+          <span id="cloudBadge" class="px-2.5 py-1 rounded-lg font-mono font-bold bg-amber-500/15 text-amber-600 shrink-0">SYNC</span>
+        </div>
+
+        <!-- Bloco de Login com Google -->
+        <div class="p-3.5 rounded-xl bg-base/80 border border-stroke flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="font-semibold text-ink">Conta Google (Sincronização Automática)</p>
+            <p id="googleModalAccountDesc" class="text-[11px] text-inkMuted mt-0.5">Entre com seu Gmail para sincronizar automaticamente PC e Tablet.</p>
+          </div>
+          <button id="googleModalBtn" onclick="handleGoogleAuthAction()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface hover:bg-surfaceHover border border-stroke text-xs font-semibold text-ink transition cursor-pointer shadow-xs">
+            <svg class="w-4 h-4" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span id="googleModalBtnLabel">Entrar com Google</span>
+          </button>
+        </div>
+
+        <div>
+          <label class="block font-mono text-inkMuted mb-1">Código Alternativo do Mural (Opcional se não usar Google)</label>
+          <input id="workspaceCodeInput" type="text" placeholder="meu-mural-principal" class="w-full bg-base border border-stroke rounded-xl px-3 py-2 text-sm font-mono text-ink focus:outline-none focus:border-accent" />
+          <p class="text-[11px] text-inkMuted mt-1">Se você entrar com o Google, o sistema usa sua conta automaticamente.</p>
+        </div>
+
+        <details class="border border-stroke rounded-xl p-3 bg-base/40">
+          <summary class="font-mono text-inkMuted cursor-pointer select-none">Avançado: Configuração do Projeto Firebase (Já embutida)</summary>
+          <div class="mt-2.5">
+            <textarea id="firebaseConfigInput" rows="5" placeholder='Já pré-configurado para diario-ce07d' class="w-full bg-base border border-stroke rounded-xl p-2.5 font-mono text-[11px] text-ink focus:outline-none focus:border-accent resize-none"></textarea>
+          </div>
+        </details>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-stroke bg-base/50 flex items-center justify-between gap-2">
+        <button onclick="disconnectCloud()" class="px-3 py-2 rounded-xl border border-stroke text-xs font-medium text-rose-500 hover:bg-rose-500/10 cursor-pointer">Desconectar</button>
+        <div class="flex items-center gap-2">
+          <button onclick="closeCloudModal()" class="px-4 py-2 rounded-xl border border-stroke text-xs font-medium text-inkMuted hover:bg-surfaceHover cursor-pointer">Fechar</button>
+          <button onclick="connectCloudFromForm()" class="px-4 py-2 rounded-xl bg-accent hover:bg-accentHover text-accentText text-xs font-semibold cursor-pointer shadow-sm">Conectar e Sincronizar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 5: AMPLIAR FIXO (LUPA ESTÁTICA COM ZOOM + ARRASTAR — PAUSA O TIMER)
+       ========================================================================= -->
+  <div id="staticZoomModal" class="hidden fixed inset-0 z-50 bg-black/94 backdrop-blur-md flex flex-col items-center justify-center p-2 sm:p-4 select-none">
+    <!-- Barra Superior Discreta -->
+    <div class="fixed top-3 left-4 right-4 z-50 flex items-center justify-between pointer-events-none">
+      <div class="px-3 py-1.5 rounded-full bg-neutral-900/90 border border-white/15 text-amber-300 text-[11px] font-mono pointer-events-auto">
+        ⏸ LUPA FIXA (Timer pausado • Use rodinha do mouse para zoom e arraste)
+      </div>
+      <button onclick="closeStaticZoom()" class="px-3.5 py-1.5 rounded-full bg-rose-500/25 hover:bg-rose-500 text-rose-200 hover:text-white border border-rose-500/40 text-xs font-mono pointer-events-auto cursor-pointer transition">
+        Fechar (ESC)
+      </button>
+    </div>
+
+    <!-- Área de Imagem Ampliável -->
+    <div id="staticZoomViewport" class="w-full h-full flex items-center justify-center overflow-hidden">
+      <img id="staticZoomImg" src="" alt="Ampliação Fixa" draggable="false" class="max-w-[95vw] max-h-[88vh] object-contain rounded-xl border border-white/15 shadow-2xl transition-transform duration-150 ease-out cursor-grab" />
+    </div>
+
+    <!-- Barra Vertical Direita na Lupa Fixa -->
+    <div class="fixed right-3 top-1/2 -translate-y-1/2 z-50 flex flex-col items-center gap-1.5 bg-neutral-900/90 border border-white/15 backdrop-blur-md p-2 rounded-2xl shadow-2xl text-xs font-mono text-neutral-200">
+      <button onclick="adjustZoom('static', 0.35)" title="Mais Zoom (+)" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-amber-500 hover:text-black font-bold text-base flex items-center justify-center cursor-pointer transition">+</button>
+      <button onclick="resetZoom('static')" id="staticZoomLabel" title="Resetar Zoom" class="w-9 py-1 rounded-lg hover:bg-white/10 text-[10px] text-amber-400 font-bold cursor-pointer">100%</button>
+      <button onclick="adjustZoom('static', -0.35)" title="Menos Zoom (-)" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-amber-500 hover:text-black font-bold text-base flex items-center justify-center cursor-pointer transition">−</button>
+      <div class="w-5 h-px bg-white/15 my-0.5"></div>
+      <button onclick="prevSlide(); updateStaticZoomContent();" title="Prancha Anterior" class="w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center cursor-pointer">↑</button>
+      <button onclick="nextSlide(false); updateStaticZoomContent();" title="Próxima Prancha" class="w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center cursor-pointer">↓</button>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       OVERLAY 6: TELA CHEIA ROTATIVA (COM BARRA VERTICAL DIREITA & ZOOM)
+       ========================================================================= -->
+  <div id="rotativeOverlay" onmousemove="showRotativeHUD()" class="hidden fixed inset-0 z-50 w-screen h-screen bg-[#0c0e12] flex flex-col items-center justify-center select-none overflow-hidden">
+    <!-- Barra de Progresso Discreta na Borda Inferior (2px) -->
+    <div class="w-full h-1 bg-white/10 fixed bottom-0 left-0 z-50">
+      <div id="rotativeProgressBar" class="h-full bg-amber-500 transition-all duration-200 ease-linear" style="width: 0%"></div>
+    </div>
+
+    <!-- Cabeçalho Sutil no Canto Superior Esquerdo -->
+    <div class="rotative-hud-top fixed top-3 left-3 z-50 flex items-center gap-2 pointer-events-none">
+      <div class="px-3 py-1 rounded-full bg-black/75 border border-white/15 backdrop-blur-md text-[11px] font-mono text-neutral-200 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="rotativeDeckTitle" class="font-semibold text-white max-w-[260px] truncate">Deck</span>
+        <span class="text-neutral-500">•</span>
+        <span id="rotativeSlideBadge" class="text-amber-400">01 / 02</span>
+        <span class="text-neutral-500">•</span>
+        <span id="rotativeCountdown" class="text-emerald-300">02:00</span>
+      </div>
+    </div>
+
+    <!-- Imagem Central em Tela Cheia (Com suporte a Zoom + Arrastar) -->
+    <div id="rotativeViewport" class="w-full h-full flex items-center justify-center p-1 sm:p-2 overflow-hidden">
+      <img id="rotativeImg" src="" alt="Tela Cheia Rotativa" draggable="false" class="max-w-[95vw] max-h-[97vh] object-contain rounded-lg shadow-2xl slide-fade transition-transform duration-150 ease-out cursor-grab" />
+    </div>
+
+    <!-- BARRA DE CONTROLES VERTICAL NA BORDA DIREITA (Não cobre o texto/rodapé do conteúdo) -->
+    <div class="rotative-hud-vertical fixed right-2.5 top-1/2 -translate-y-1/2 z-50 flex flex-col items-center gap-1.5 bg-neutral-900/90 border border-white/15 backdrop-blur-md p-1.5 rounded-2xl shadow-2xl text-xs font-mono text-neutral-200">
+      <!-- Controles de Zoom -->
+      <button onclick="adjustZoom('rotative', 0.35)" title="Aumentar Zoom (+)" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-amber-500 hover:text-black font-bold text-base flex items-center justify-center transition cursor-pointer">+</button>
+      <button onclick="resetZoom('rotative')" id="rotativeZoomLabel" title="Resetar Zoom (100%)" class="w-9 py-1 rounded-lg hover:bg-white/10 text-[10px] text-amber-400 font-bold cursor-pointer">100%</button>
+      <button onclick="adjustZoom('rotative', -0.35)" title="Diminuir Zoom (-)" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-amber-500 hover:text-black font-bold text-base flex items-center justify-center transition cursor-pointer">−</button>
+
+      <div class="w-5 h-px bg-white/15 my-0.5"></div>
+
+      <!-- Navegação Sequencial -->
+      <button onclick="prevSlide()" title="Prancha Anterior (←)" class="w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+
+      <button onclick="togglePause()" id="rotativePauseBtn" title="Pausar / Retomar Timer" class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 hover:bg-amber-500/35 flex items-center justify-center transition cursor-pointer">
+        <svg id="rotPauseIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+        <svg id="rotPlayIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+
+      <button onclick="nextSlide(false)" title="Próxima Prancha (→)" class="w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+
+      <div class="w-5 h-px bg-white/15 my-0.5"></div>
+
+      <!-- Sortear Deck -->
+      <button onclick="nextRandomDeck()" title="Sortear Próximo Deck" class="w-9 h-9 rounded-xl hover:bg-white/10 text-sky-300 flex items-center justify-center transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+      </button>
+
+      <!-- Sair da Tela Cheia -->
+      <button onclick="closeRotativeFullscreen()" title="Sair da Tela Cheia (ESC)" class="w-9 h-9 rounded-xl bg-rose-500/25 text-rose-300 hover:bg-rose-500 hover:text-white flex items-center justify-center transition cursor-pointer mt-1">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast de Notificação -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-surface border border-accent/40 text-xs font-mono text-ink shadow-xl opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+  <!-- =========================================================================
+       SCRIPT MODULAR (FIREBASE SYNC + INDEXEDDB + ZOOM + IA GEMINI)
+       ========================================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const apiKey = ""; // Injetado automaticamente no ambiente
+    const GEMINI_MODEL = "gemini-3-flash-preview";
+
+    // Configuração padrão do seu projeto Firebase (já embutida para não precisar colar em cada dispositivo)
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB52mc3yYxQS3HT8GdqLtyS9EGovl-2o7U",
+      authDomain: "diario-ce07d.firebaseapp.com",
+      projectId: "diario-ce07d",
+      storageBucket: "diario-ce07d.firebasestorage.app",
+      messagingSenderId: "285511666064",
+      appId: "1:285511666064:web:c1eef821813543b90e0b15",
+      measurementId: "G-N836V3Y9LF"
+    };
+
+    /* =========================================================================
+       1. ÍCONES SKETCHNOTE & CORES PASTEL PARA STICKY NOTES
+       ========================================================================= */
+    const PASTEL_COLORS = ['cream', 'sage', 'mist', 'peach', 'lavender'];
+
+    const SKETCH_ICONS = {
+      water: {
+        label: 'Água Calma',
+        svg: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14c3-2 6-2 9 0s6 2 9 0 6-2 10 0"/><path d="M4 21c3-2 6-2 9 0s6 2 9 0 6-2 10 0"/><path d="M8 28c4-1.5 8-1.5 12 0s6 1.5 8 0"/></svg>`
+      },
+      hourglass: {
+        label: 'Paciência',
+        svg: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h18M9 30h18"/><path d="M11 6c0 7 7 9 7 12s-7 5-7 12"/><path d="M25 6c0 7-7 9-7 12s7 5 7 12"/><path d="M14 27h8"/></svg>`
+      },
+      seed: {
+        label: 'Semente',
+        svg: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 28h24"/><path d="M18 28V15"/><path d="M18 19c-5 0-8-3-8-7 4 0 8 2 8 7z"/><path d="M18 15c5 0 8-3 8-7-4 0-8 2-8 7z"/></svg>`
+      },
+      stones: {
+        label: 'Pedrinhas',
+        svg: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="14" cy="25" rx="8" ry="5"/><ellipse cx="23" cy="19" rx="6" ry="4"/><circle cx="15" cy="14" r="3.5"/></svg>`
+      },
+      compass: {
+        label: 'Direção',
+        svg: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="12"/><polygon points="22,14 19,19 14,22 17,17"/></svg>`
+      },
+      brain: {
+        label: 'Clareza',
+        svg: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-6 6c-2.5 0-4 2-4 4.5S9.5 23 12 23v3h6V8z"/><path d="M18 8a6 6 0 0 1 6 6c2.5 0 4 2 4 4.5S26.5 23 24 23v3h-6V8z"/></svg>`
+      },
+      target: {
+        label: 'Foco',
+        svg: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="11"/><circle cx="18" cy="18" r="6"/><circle cx="18" cy="18" r="1.5" fill="currentColor"/><path d="M26 10l-6 6"/></svg>`
+      },
+      scale: {
+        label: 'Equilíbrio',
+        svg: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 7v22M11 29h14M8 12h20"/><path d="M8 12l-3 7h6l-3-7zM28 12l-3 7h6l-3-7z"/></svg>`
+      },
+      flame: {
+        label: 'Calma',
+        svg: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6c4 5 8 9 8 15a8 8 0 1 1-16 0c0-4 2.5-7.5 5-10 0 3 2 4 3 4 0-3-1-6 0-9z"/></svg>`
+      },
+      bulb: {
+        label: 'Insight',
+        svg: `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 24h10M14 28h8"/><path d="M18 7a8 8 0 0 0-5 14.2c.8.7 1 1.5 1 2.8h8c0-1.3.2-2.1 1-2.8A8 8 0 0 0 18 7z"/></svg>`
+      }
+    };
+
+    /* =========================================================================
+       2. PERSISTÊNCIA HÍBRIDA (INDEXEDDB LOCAL + FIREBASE FIRESTORE SYNC)
+       ========================================================================= */
+    const DB_NAME = 'MuralStandbyV3DB';
+    const DB_VERSION = 1;
+    let localDb = null;
+
+    function initLocalDB() {
+      return new Promise((resolve) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('decks')) db.createObjectStore('decks', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains('globalNotes')) db.createObjectStore('globalNotes', { keyPath: 'id' });
+        };
+        req.onsuccess = (e) => { localDb = e.target.result; resolve(localDb); };
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    function localGetAll(storeName) {
+      return new Promise((resolve) => {
+        if (!localDb) return resolve([]);
+        const tx = localDb.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+    }
+
+    function localPut(storeName, item) {
+      return new Promise((resolve) => {
+        if (!localDb) return resolve();
+        const tx = localDb.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+
+    function localDelete(storeName, id) {
+      return new Promise((resolve) => {
+        if (!localDb) return resolve();
+        const tx = localDb.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let fbUser = null;
+    let googleUser = null;
+    let cloudConnected = false;
+    let unsubDecks = null;
+    let unsubNotes = null;
+    const defaultAppId = typeof __app_id !== 'undefined' ? __app_id : 'mural-standby-v3';
+
+    function getWorkspaceSlug() {
+      if (googleUser && googleUser.uid) {
+        return `google_${googleUser.uid}`;
+      }
+      const saved = localStorage.getItem('mural_workspace_code') || 'meu-mural-principal';
+      return saved.toLowerCase().replace(/[^a-z0-9-_]/g, '-') || 'meu-mural-principal';
+    }
+
+    function updateGoogleAuthUI() {
+      const headerLabel = document.getElementById('googleAuthHeaderLabel');
+      const modalLabel = document.getElementById('googleModalBtnLabel');
+      const modalDesc = document.getElementById('googleModalAccountDesc');
+
+      if (googleUser) {
+        const firstName = (googleUser.displayName || googleUser.email || 'Conta Google').split(' ')[0];
+        if (headerLabel) headerLabel.textContent = firstName;
+        if (modalLabel) modalLabel.textContent = 'Sair da Conta Google';
+        if (modalDesc) modalDesc.textContent = `Conectado como ${googleUser.email || googleUser.displayName}`;
+      } else {
+        if (headerLabel) headerLabel.textContent = 'Entrar com Google';
+        if (modalLabel) modalLabel.textContent = 'Entrar com Google';
+        if (modalDesc) modalDesc.textContent = 'Entre com seu Gmail para sincronizar automaticamente PC e Tablet.';
+      }
+    }
+
+    async function subscribeToFirestoreCollections() {
+      if (!fbDb) return;
+      if (unsubDecks) { unsubDecks(); unsubDecks = null; }
+      if (unsubNotes) { unsubNotes(); unsubNotes = null; }
+
+      const slug = getWorkspaceSlug();
+      const decksCol = collection(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_decks`);
+      const notesCol = collection(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_notes`);
+
+      await new Promise((resolve, reject) => {
+        let settled = false;
+        unsubDecks = onSnapshot(decksCol, async (snapshot) => {
+          const cloudDecks = [];
+          snapshot.forEach(docSnap => cloudDecks.push(docSnap.data()));
+          if (cloudDecks.length > 0) {
+            cloudDecks.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            for (const d of cloudDecks) await localPut('decks', d);
+            allDecks = cloudDecks;
+            updateTagFilterOptions();
+            applyTagFilter(false);
+          }
+          if (!settled) { settled = true; resolve(true); }
+        }, (err) => {
+          if (!settled) { settled = true; reject(err); }
+        });
+      });
+
+      unsubNotes = onSnapshot(notesCol, async (snapshot) => {
+        const cloudNotes = [];
+        snapshot.forEach(docSnap => cloudNotes.push(docSnap.data()));
+        if (cloudNotes.length > 0) {
+          for (const n of cloudNotes) await localPut('globalNotes', n);
+          globalNotes = cloudNotes;
+          renderGlobalNotes();
+        }
+      }, (err) => {
+        console.warn('Erro ao sincronizar Notas na nuvem:', err);
+      });
+    }
+
+    async function handleGoogleAuthAction() {
+      if (!fbAuth) {
+        await initCloudConnection(DEFAULT_FIREBASE_CONFIG, getWorkspaceSlug(), true);
+      }
+      if (!fbAuth) return showToast('Não foi possível inicializar o Firebase.');
+
+      if (googleUser) {
+        await signOut(fbAuth);
+        googleUser = null;
+        updateGoogleAuthUI();
+        await subscribeToFirestoreCollections();
+        updateCloudUI(true, getWorkspaceSlug());
+        showToast('Desconectado da conta Google.');
+        return;
+      }
+
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const result = await signInWithPopup(fbAuth, provider);
+        googleUser = result.user;
+        fbUser = result.user;
+        updateGoogleAuthUI();
+        await subscribeToFirestoreCollections();
+        // Envia os decks atuais para a conta Google recém-conectada se ela estiver vazia
+        for (const d of allDecks) await persistDeck(d);
+        for (const n of globalNotes) await persistGlobalNote(n);
+        updateCloudUI(true, googleUser.email || 'Google');
+        showToast(`Bem-vindo, ${googleUser.displayName || 'Usuário'}! Sincronizado com Google.`);
+      } catch (err) {
+        console.warn('Erro no login Google:', err);
+        if (err?.code === 'auth/operation-not-supported-in-this-environment' || window.location.protocol === 'file:') {
+          showToast('Abra o arquivo via servidor/hosting (HTTPS ou localhost) para usar popup do Google.');
+        } else if (err?.code === 'auth/unauthorized-domain') {
+          showToast('Adicione este domínio em Authentication → Configurações → Domínios autorizados no Firebase.');
+        } else if (err?.code !== 'auth/popup-closed-by-user') {
+          showToast(`Erro no login Google: ${err?.message || err?.code}`);
+        }
+      }
+    }
+
+    async function initCloudConnection(configObj, workspaceCode, isCustomProject = false) {
+      try {
+        if (!configObj || !configObj.apiKey || !configObj.projectId) {
+          return { ok: false, error: 'Faltam apiKey ou projectId na configuração.' };
+        }
+
+        if (!fbApp) {
+          fbApp = initializeApp(configObj, 'MuralStandbyCloud');
+          fbAuth = getAuth(fbApp);
+          fbDb = getFirestore(fbApp);
+
+          onAuthStateChanged(fbAuth, (user) => {
+            if (user && !user.isAnonymous) {
+              googleUser = user;
+              fbUser = user;
+              updateGoogleAuthUI();
+            }
+          });
+        }
+
+        if (!fbAuth.currentUser) {
+          try {
+            if (!isCustomProject && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await signInWithCustomToken(fbAuth, __initial_auth_token);
+            } else {
+              await signInAnonymously(fbAuth);
+            }
+          } catch (authErr) {
+            console.warn('Aviso de autenticação anônima:', authErr?.code || authErr);
+          }
+        }
+
+        fbUser = fbAuth.currentUser || { uid: 'public-client' };
+        if (fbUser && !fbUser.isAnonymous && fbUser.email) {
+          googleUser = fbUser;
+          updateGoogleAuthUI();
+        }
+
+        await subscribeToFirestoreCollections();
+
+        cloudConnected = true;
+        updateCloudUI(true, googleUser?.email || workspaceCode);
+        return { ok: true };
+      } catch (err) {
+        console.error('Falha ao conectar Firebase:', err);
+        cloudConnected = false;
+        const msg = err?.code === 'permission-denied'
+          ? 'Permissão negada no Firestore. No console do Firebase, vá em Firestore Database → Regras e deixe "allow read, write: if true;".'
+          : (err?.message || 'Erro ao conectar com o Firestore.');
+        updateCloudUI(false, '', msg);
+        return { ok: false, error: msg };
+      }
+    }
+
+    async function persistDeck(deck) {
+      await localPut('decks', deck);
+      if (cloudConnected && fbDb) {
+        const slug = getWorkspaceSlug();
+        const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_decks`, deck.id);
+        await setDoc(ref, deck);
+      }
+    }
+
+    async function removeDeck(deckId) {
+      await localDelete('decks', deckId);
+      if (cloudConnected && fbDb) {
+        const slug = getWorkspaceSlug();
+        const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_decks`, deckId);
+        await deleteDoc(ref);
+      }
+    }
+
+    async function persistGlobalNote(note) {
+      await localPut('globalNotes', note);
+      if (cloudConnected && fbDb) {
+        const slug = getWorkspaceSlug();
+        const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_notes`, note.id);
+        await setDoc(ref, note);
+      }
+    }
+
+    async function removeGlobalNote(noteId) {
+      await localDelete('globalNotes', noteId);
+      if (cloudConnected && fbDb) {
+        const slug = getWorkspaceSlug();
+        const ref = doc(fbDb, 'artifacts', defaultAppId, 'public', 'data', `mural_${slug}_notes`, noteId);
+        await deleteDoc(ref);
+      }
+    }
+
+    function updateCloudUI(isConnected, code = '', customError = '') {
+      const dot = document.getElementById('cloudDot');
+      const btnLabel = document.getElementById('cloudBtnLabel');
+      const title = document.getElementById('cloudStatusTitle');
+      const desc = document.getElementById('cloudStatusDesc');
+      const badge = document.getElementById('cloudBadge');
+
+      if (isConnected) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        btnLabel.textContent = 'Nuvem Ativa';
+        title.textContent = `Conectado ao Mural "${code || getWorkspaceSlug()}"`;
+        desc.textContent = 'Todos os Decks e Post-its são salvos automaticamente na nuvem.';
+        badge.textContent = 'SYNC OK';
+        badge.className = 'px-2.5 py-1 rounded-lg font-mono font-bold bg-emerald-500/15 text-emerald-600';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        btnLabel.textContent = 'Nuvem';
+        title.textContent = customError ? 'Atenção na Configuração do Firebase:' : 'Status: Modo Local (Temporário no Canvas)';
+        desc.textContent = customError || 'Configure o Firebase abaixo para salvar automaticamente e acessar no Tablet.';
+        badge.textContent = customError ? 'ERRO' : 'LOCAL';
+        badge.className = customError
+          ? 'px-2.5 py-1 rounded-lg font-mono font-bold bg-rose-500/15 text-rose-600'
+          : 'px-2.5 py-1 rounded-lg font-mono font-bold bg-amber-500/15 text-amber-600';
+      }
+    }
+
+    function extractFirebaseConfigSafely(rawText) {
+      const keys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId'];
+      const extracted = {};
+      for (const k of keys) {
+        const regex = new RegExp(`["']?${k}["']?\\s*:\\s*["']([^"']+)["']`);
+        const match = rawText.match(regex);
+        if (match && match[1]) extracted[k] = match[1].trim();
+      }
+      return extracted;
+    }
+
+    async function connectCloudFromForm() {
+      const code = document.getElementById('workspaceCodeInput').value.trim() || 'meu-mural-principal';
+      const rawCfg = document.getElementById('firebaseConfigInput').value.trim();
+      const parsedCfg = rawCfg ? extractFirebaseConfigSafely(rawCfg) : DEFAULT_FIREBASE_CONFIG;
+
+      if (!parsedCfg.apiKey || !parsedCfg.projectId) {
+        return showToast('Não encontrei apiKey ou projectId no texto colado.');
+      }
+
+      localStorage.setItem('mural_workspace_code', code);
+      if (rawCfg) localStorage.setItem('mural_firebase_config', JSON.stringify(parsedCfg));
+      const res = await initCloudConnection(parsedCfg, code, true);
+      if (res.ok) {
+        for (const d of allDecks) await persistDeck(d);
+        for (const n of globalNotes) await persistGlobalNote(n);
+        showToast('☁️ Conectado e sincronizado com o Firebase!');
+        closeCloudModal();
+      } else {
+        showToast(res.error || 'Falha ao conectar com o Firestore.');
+      }
+    }
+
+    /* =========================================================================
+       3. ESTADO DA APLICAÇÃO & ZOOM INTERATIVO (PALCO, LUPA FIXA, TELA CHEIA)
+       ========================================================================= */
+    let allDecks = [];
+    let filteredDecks = [];
+    let globalNotes = [];
+    let activeDeckIndex = 0;
+    let activeSlideIndex = 0;
+    let activeTagFilter = 'ALL';
+    let stageFillMode = 'contain'; // 'contain' ou 'fill'
+    let isNotesCollapsed = false;
+    let editingDeckId = null; // null = novo deck, string = editando deck existente
+
+    let timerSeconds = 120;
+    let remainingSeconds = 120;
+    let isPaused = false;
+    let pausedBeforeStaticZoom = false;
+    let timerIntervalId = null;
+
+    let stagedFiles = [];
+    let isAnalyzingAI = false;
+    let hudHideTimeout = null;
+
+    let editorState = { scope: 'deck', noteId: null, color: 'cream', icon: 'bulb' };
+
+    // Estado de Zoom & Pan para os 3 viewports
+    const zoomStates = {
+      stage: { scale: 1, x: 0, y: 0, dragging: false, startX: 0, startY: 0 },
+      static: { scale: 1, x: 0, y: 0, dragging: false, startX: 0, startY: 0 },
+      rotative: { scale: 1, x: 0, y: 0, dragging: false, startX: 0, startY: 0 }
+    };
+
+    function getZoomElements(target) {
+      if (target === 'stage') return { img: document.getElementById('activeSlideImg'), label: document.getElementById('stageZoomLabel'), box: document.getElementById('slideViewport') };
+      if (target === 'static') return { img: document.getElementById('staticZoomImg'), label: document.getElementById('staticZoomLabel'), box: document.getElementById('staticZoomViewport') };
+      return { img: document.getElementById('rotativeImg'), label: document.getElementById('rotativeZoomLabel'), box: document.getElementById('rotativeViewport') };
+    }
+
+    function applyZoomTransform(target) {
+      const st = zoomStates[target];
+      const { img, label } = getZoomElements(target);
+      if (!img) return;
+      img.style.transform = `translate(${st.x}px, ${st.y}px) scale(${st.scale})`;
+      const canPan = st.scale > 1 || (target === 'stage' && stageFillMode === 'fill');
+      img.style.cursor = canPan ? (st.dragging ? 'grabbing' : 'grab') : 'zoom-in';
+      if (label) label.textContent = `${Math.round(st.scale * 100)}%`;
+    }
+
+    function adjustZoom(target, delta) {
+      const st = zoomStates[target];
+      st.scale = Math.min(4.0, Math.max(1.0, +(st.scale + delta).toFixed(2)));
+      if (st.scale === 1 && !(target === 'stage' && stageFillMode === 'fill')) { st.x = 0; st.y = 0; }
+      applyZoomTransform(target);
+    }
+
+    function resetZoom(target) {
+      const st = zoomStates[target];
+      st.scale = 1;
+      st.x = 0;
+      st.y = 0;
+      applyZoomTransform(target);
+    }
+
+    function panImageBy(target, dx, dy) {
+      const st = zoomStates[target];
+      st.x += dx;
+      st.y += dy;
+      applyZoomTransform(target);
+    }
+
+    function setupInteractiveZoom(target) {
+      const { box, img } = getZoomElements(target);
+      if (!box || !img) return;
+
+      // Scroll do mouse: se estiver em modo Preencher (100%), rola a imagem para cima/baixo; com Ctrl ou zoom > 1, dá zoom
+      box.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const st = zoomStates[target];
+        if (target === 'stage' && stageFillMode === 'fill' && st.scale === 1 && !e.ctrlKey) {
+          panImageBy('stage', 0, -e.deltaY * 0.85);
+        } else {
+          const delta = e.deltaY < 0 ? 0.25 : -0.25;
+          adjustZoom(target, delta);
+        }
+      }, { passive: false });
+
+      // Clique duplo alterna entre 100% e 200%
+      img.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        const st = zoomStates[target];
+        if (st.scale > 1) resetZoom(target);
+        else { st.scale = 2.0; applyZoomTransform(target); }
+      });
+
+      // Arrastar (Pan) quando ampliado OU quando estiver em modo Preencher
+      img.addEventListener('mousedown', (e) => {
+        const st = zoomStates[target];
+        const canPan = st.scale > 1 || (target === 'stage' && stageFillMode === 'fill');
+        if (!canPan) return;
+        e.preventDefault();
+        st.dragging = true;
+        st.startX = e.clientX - st.x;
+        st.startY = e.clientY - st.y;
+        applyZoomTransform(target);
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        const st = zoomStates[target];
+        if (!st.dragging) return;
+        st.x = e.clientX - st.startX;
+        st.y = e.clientY - st.startY;
+        applyZoomTransform(target);
+      });
+
+      window.addEventListener('mouseup', () => {
+        const st = zoomStates[target];
+        if (st.dragging) {
+          st.dragging = false;
+          applyZoomTransform(target);
+        }
+      });
+    }
+
+    function toggleStageFitMode() {
+      const img = document.getElementById('activeSlideImg');
+      const label = document.getElementById('fitModeLabel');
+      const hint = document.getElementById('panHintBadge');
+      resetZoom('stage');
+
+      if (stageFillMode === 'contain') {
+        stageFillMode = 'fill';
+        img.classList.remove('object-contain', 'max-h-[78vh]');
+        img.classList.add('object-cover');
+        label.textContent = 'Ajustar Inteiro';
+        hint.classList.remove('hidden');
+        applyZoomTransform('stage');
+        showToast('Modo Preencher: use scroll, setas ↑↓ ou arraste para mover.');
+      } else {
+        stageFillMode = 'contain';
+        img.classList.remove('object-cover');
+        img.classList.add('object-contain', 'max-h-[78vh]');
+        label.textContent = 'Preencher';
+        hint.classList.add('hidden');
+        applyZoomTransform('stage');
+        showToast('Modo Ajustar Inteiro ativado.');
+      }
+    }
+
+    /* =========================================================================
+       DIVISOR REDIMENSIONÁVEL & RECOLHER PAINEL DE NOTAS
+       ========================================================================= */
+    function initSplitResizer() {
+      const resizer = document.getElementById('splitResizer');
+      const container = document.getElementById('splitContainer');
+      const stageCol = document.getElementById('stageColumn');
+      const notesCol = document.getElementById('notesColumn');
+      if (!resizer || !container) return;
+
+      let isResizing = false;
+
+      resizer.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        isResizing = true;
+        resizer.classList.add('dragging');
+        document.body.style.cursor = 'col-resize';
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isResizing) return;
+        const rect = container.getBoundingClientRect();
+        const offsetX = e.clientX - rect.left;
+        let stagePct = (offsetX / rect.width) * 100;
+        stagePct = Math.min(82, Math.max(45, stagePct));
+        const notesPct = 100 - stagePct;
+        stageCol.style.flexBasis = `${stagePct.toFixed(1)}%`;
+        notesCol.style.flexBasis = `${notesPct.toFixed(1)}%`;
+        localStorage.setItem('mural_split_stage_pct', stagePct.toFixed(1));
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (isResizing) {
+          isResizing = false;
+          resizer.classList.remove('dragging');
+          document.body.style.cursor = '';
+        }
+      });
+
+      const savedPct = parseFloat(localStorage.getItem('mural_split_stage_pct'));
+      if (savedPct && savedPct >= 45 && savedPct <= 82) {
+        stageCol.style.flexBasis = `${savedPct}%`;
+        notesCol.style.flexBasis = `${100 - savedPct}%`;
+      }
+    }
+
+    function toggleNotesSidebar() {
+      const stageCol = document.getElementById('stageColumn');
+      const notesCol = document.getElementById('notesColumn');
+      const resizer = document.getElementById('splitResizer');
+      const label = document.getElementById('toggleNotesLabel');
+
+      isNotesCollapsed = !isNotesCollapsed;
+      if (isNotesCollapsed) {
+        notesCol.classList.add('hidden');
+        resizer.classList.add('lg:hidden');
+        stageCol.style.flexBasis = '100%';
+        label.textContent = 'Mostrar Notas';
+        showToast('Coluna de notas recolhida — palco expandido!');
+      } else {
+        notesCol.classList.remove('hidden');
+        resizer.classList.remove('lg:hidden');
+        const savedPct = parseFloat(localStorage.getItem('mural_split_stage_pct')) || 68;
+        stageCol.style.flexBasis = `${savedPct}%`;
+        notesCol.style.flexBasis = `${100 - savedPct}%`;
+        label.textContent = 'Notas';
+      }
+    }
+
+    /* =========================================================================
+       4. COMPRESSÃO INTELIGENTE PARA NUVEM (MANTÉM NITIDEZ < 350KB POR SLIDE)
+       ========================================================================= */
+    function compressImageDataURL(dataUrl, maxDim = 1650, quality = 0.86) {
+      return new Promise((resolve) => {
+        if (dataUrl.startsWith('data:image/svg+xml')) return resolve(dataUrl);
+        const img = new Image();
+        img.onload = () => {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/webp', quality));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    /* =========================================================================
+       5. SEED INICIAL (5 PROIBIÇÕES DO MESTRE — 4 STICKY NOTES)
+       ========================================================================= */
+    function generateSeedSVGDataURL(boardNum) {
+      const svg = boardNum === 1
+        ? `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="680" viewBox="0 0 1120 680">
+            <rect width="1120" height="680" fill="#FAF7F2"/>
+            <line x1="0" y1="78" x2="1120" y2="78" stroke="#E5DEC9"/><line x1="0" y1="605" x2="1120" y2="605" stroke="#E5DEC9"/>
+            <text x="48" y="48" fill="#C86D2D" font-family="monospace" font-size="14" font-weight="bold">PRANCHA 01 / 02 • CONTROLE EMOCIONAL &amp; CLAREZA</text>
+            <text x="1072" y="48" fill="#8A8174" font-family="monospace" font-size="13" text-anchor="end">CHUANG TZU &amp; LAO TSÉ</text>
+            <rect x="48" y="102" width="490" height="475" rx="16" fill="#F3EDE2" stroke="#DCD3C4" stroke-width="2"/>
+            <text x="78" y="146" fill="#C2410C" font-family="monospace" font-size="13" font-weight="bold">01. PRIMEIRA PROIBIÇÃO</text>
+            <text x="78" y="182" fill="#26231F" font-family="sans-serif" font-size="24" font-weight="bold">Responder no momento da raiva</text>
+            <text x="78" y="216" fill="#5C554B" font-family="sans-serif" font-size="15">"Quem qualquer comerciante move com uma frase é fraco."</text>
+            <rect x="78" y="248" width="430" height="122" rx="12" fill="#FAF7F2" stroke="#D6CBB8"/>
+            <text x="102" y="284" fill="#B45309" font-family="monospace" font-size="14" font-weight="bold">REGRA: AS 3 RESPIRAÇÕES DO GALO</text>
+            <text x="102" y="314" fill="#3D3832" font-family="sans-serif" font-size="14">1. Três respirações lentas antes da 1ª palavra.</text>
+            <text x="102" y="340" fill="#3D3832" font-family="sans-serif" font-size="14">2. Após a 3ª, a resposta já não parece necessária.</text>
+            <circle cx="185" cy="462" r="42" fill="#FEF7D6" stroke="#C86D2D" stroke-width="2.5"/>
+            <text x="185" y="468" fill="#26231F" font-family="monospace" font-size="17" font-weight="bold" text-anchor="middle">40 DIAS</text>
+            <text x="252" y="454" fill="#26231F" font-family="sans-serif" font-size="16" font-weight="bold">O Galo de Madeira</text>
+            <text x="252" y="478" fill="#5C554B" font-family="sans-serif" font-size="13.5">Imóvel diante da provocação alheia.</text>
+            <rect x="582" y="102" width="490" height="475" rx="16" fill="#F3EDE2" stroke="#DCD3C4" stroke-width="2"/>
+            <text x="612" y="146" fill="#0369A1" font-family="monospace" font-size="13" font-weight="bold">02. SEGUNDA PROIBIÇÃO</text>
+            <text x="612" y="182" fill="#26231F" font-family="sans-serif" font-size="24" font-weight="bold">Decidir com a água turva</text>
+            <text x="612" y="216" fill="#5C554B" font-family="sans-serif" font-size="15">"Ninguém limpa água barrenta mexendo nela."</text>
+            <rect x="612" y="248" width="430" height="122" rx="12" fill="#FAF7F2" stroke="#D6CBB8"/>
+            <text x="636" y="284" fill="#0369A1" font-family="monospace" font-size="14" font-weight="bold">REGRA DAS 24 HORAS (REPOUSO)</text>
+            <text x="636" y="314" fill="#3D3832" font-family="sans-serif" font-size="14">• Nunca decida na mesma noite em que o problema chegou.</text>
+            <text x="636" y="340" fill="#3D3832" font-family="sans-serif" font-size="14">• Durma sobre a carta. Espere a lama descer ao fundo.</text>
+            <rect x="612" y="405" width="200" height="125" rx="12" fill="#FDECE0" stroke="#E7C2A8"/>
+            <text x="712" y="450" fill="#9A3412" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle">ÁGUA AGITADA</text>
+            <text x="712" y="480" fill="#5C554B" font-family="sans-serif" font-size="12.5" text-anchor="middle">Medo, cansaço e briga</text>
+            <text x="712" y="502" fill="#5C554B" font-family="sans-serif" font-size="12.5" text-anchor="middle">= Decisão lamentada</text>
+            <rect x="854" y="405" width="188" height="125" rx="12" fill="#E3EFFB" stroke="#B6D3EE"/>
+            <text x="948" y="450" fill="#075985" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle">REPOUSO</text>
+            <text x="948" y="480" fill="#26231F" font-family="sans-serif" font-size="12.5" text-anchor="middle">A lama desce sozinha</text>
+            <text x="948" y="502" fill="#26231F" font-family="sans-serif" font-size="12.5" text-anchor="middle">= Clareza absoluta</text>
+            <text x="560" y="646" fill="#C86D2D" font-family="monospace" font-size="15" font-weight="bold" text-anchor="middle">SÍNTESE: EU ESPERO A ÁGUA CLAREAR ANTES DE AGIR.</text>
+          </svg>`
+        : `<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="680" viewBox="0 0 1120 680">
+            <rect width="1120" height="680" fill="#FAF7F2"/>
+            <line x1="0" y1="78" x2="1120" y2="78" stroke="#E5DEC9"/><line x1="0" y1="605" x2="1120" y2="605" stroke="#E5DEC9"/>
+            <text x="48" y="48" fill="#15803D" font-family="monospace" font-size="14" font-weight="bold">PRANCHA 02 / 02 • RITMO PRÓPRIO, RAÍZES &amp; LEVEZA</text>
+            <text x="1072" y="48" fill="#8A8174" font-family="monospace" font-size="13" text-anchor="end">5 PROIBIÇÕES CONTRA A PRESSA</text>
+            <rect x="48" y="106" width="320" height="468" rx="16" fill="#F3EDE2" stroke="#DCD3C4" stroke-width="2"/>
+            <text x="72" y="148" fill="#6D28D9" font-family="monospace" font-size="13" font-weight="bold">03. TERCEIRA PROIBIÇÃO</text>
+            <text x="72" y="184" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">Medir seu caminho</text>
+            <text x="72" y="210" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">pelos outros</text>
+            <text x="72" y="252" fill="#5C554B" font-family="sans-serif" font-size="14">O Carvalho Torto vs. Vigas Retas:</text>
+            <text x="72" y="280" fill="#3D3832" font-family="sans-serif" font-size="13.5">• Árvores retas são cortadas cedo.</text>
+            <text x="72" y="306" fill="#3D3832" font-family="sans-serif" font-size="13.5">• A régua do outro não serve no seu tronco.</text>
+            <rect x="72" y="452" width="272" height="90" rx="12" fill="#EFE7FA" stroke="#D4C3EE"/>
+            <text x="208" y="488" fill="#5B21B6" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle">ANTÍDOTO</text>
+            <text x="208" y="514" fill="#26231F" font-family="sans-serif" font-size="13.5" text-anchor="middle">Respeite o seu ritmo orgânico.</text>
+            <rect x="400" y="106" width="320" height="468" rx="16" fill="#F3EDE2" stroke="#DCD3C4" stroke-width="2"/>
+            <text x="424" y="148" fill="#15803D" font-family="monospace" font-size="13" font-weight="bold">04. QUARTA PROIBIÇÃO</text>
+            <text x="424" y="184" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">Forçar o que ainda</text>
+            <text x="424" y="210" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">não amadureceu</text>
+            <text x="424" y="252" fill="#5C554B" font-family="sans-serif" font-size="14">Não desenterre as sementes:</text>
+            <text x="424" y="280" fill="#3D3832" font-family="sans-serif" font-size="13.5">• Algumas coisas só crescem no escuro.</text>
+            <text x="424" y="306" fill="#3D3832" font-family="sans-serif" font-size="13.5">• Quem força, estraga; quem agarra, perde.</text>
+            <rect x="424" y="452" width="272" height="90" rx="12" fill="#E4F3E8" stroke="#BBE0C6"/>
+            <text x="560" y="488" fill="#166534" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle">LAO TSÉ (CAP. 64)</text>
+            <text x="560" y="514" fill="#26231F" font-family="sans-serif" font-size="13.5" text-anchor="middle">A árvore nasce de um broto fino.</text>
+            <rect x="752" y="106" width="320" height="468" rx="16" fill="#F3EDE2" stroke="#DCD3C4" stroke-width="2"/>
+            <text x="776" y="148" fill="#B45309" font-family="monospace" font-size="13" font-weight="bold">05. QUINTA PROIBIÇÃO</text>
+            <text x="776" y="184" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">Tentar com força</text>
+            <text x="776" y="210" fill="#26231F" font-family="sans-serif" font-size="20" font-weight="bold">demais (Aposta Ouro)</text>
+            <text x="776" y="252" fill="#5C554B" font-family="sans-serif" font-size="14">O Arqueiro de Chuang Tzu:</text>
+            <text x="776" y="280" fill="#3D3832" font-family="sans-serif" font-size="13.5">• Aposta telhas → Perfeição</text>
+            <text x="776" y="306" fill="#3D3832" font-family="sans-serif" font-size="13.5">• Aposta ouro → Mãos tremem</text>
+            <rect x="776" y="452" width="272" height="90" rx="12" fill="#FEF7D6" stroke="#EAE0AC"/>
+            <text x="912" y="488" fill="#92400E" font-family="monospace" font-size="13" font-weight="bold" text-anchor="middle">MANTRA DE FOCO</text>
+            <text x="912" y="514" fill="#26231F" font-family="sans-serif" font-size="13.5" text-anchor="middle">"Hoje eu aposto pedrinhas."</text>
+            <text x="560" y="646" fill="#15803D" font-family="monospace" font-size="15" font-weight="bold" text-anchor="middle">TODAS AS 5 PROIBIÇÕES SÃO UMA SÓ: AGIR ANTES DE A ÁGUA CLAREAR.</text>
+          </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    async function seedInitialDataIfEmpty() {
+      const existingDecks = await localGetAll('decks');
+      const existingGlobal = await localGetAll('globalNotes');
+
+      if (existingDecks.length === 0) {
+        const sampleDeck = {
+          id: 'deck-seed-5-proibicoes',
+          title: '5 Coisas Que o Mestre Proibia os Discípulos de Fazer',
+          tag: 'Mentalidade',
+          createdAt: Date.now(),
+          slides: [
+            { name: 'prancha-01.svg', dataUrl: generateSeedSVGDataURL(1) },
+            { name: 'prancha-02.svg', dataUrl: generateSeedSVGDataURL(2) }
+          ],
+          notes: [
+            { id: 'n1', text: 'As 3 respirações do galo: respire 3 vezes antes de responder na raiva.', color: 'peach', icon: 'flame' },
+            { id: 'n2', text: 'Espere a água turva clarear (Regra das 24h) antes de decisões grandes.', color: 'mist', icon: 'water' },
+            { id: 'n3', text: 'Não desenterre as sementes para conferir se já criaram raiz no escuro.', color: 'sage', icon: 'seed' },
+            { id: 'n4', text: 'Antes de momentos difíceis, diga: "Hoje eu aposto pedrinhas, não ouro."', color: 'cream', icon: 'stones' }
+          ]
+        };
+        await persistDeck(sampleDeck);
+      }
+
+      if (existingGlobal.length === 0) {
+        await persistGlobalNote({
+          id: 'g1',
+          text: 'Eu espero a água clarear antes de agir.',
+          color: 'peach',
+          icon: 'hourglass'
+        });
+      }
+    }
+
+    /* =========================================================================
+       6. NAVEGAÇÃO, RENDERIZAÇÃO & STICKY NOTES
+       ========================================================================= */
+    function setTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('mural_theme', theme);
+      const warmBtn = document.getElementById('themeWarmBtn');
+      const darkBtn = document.getElementById('themeDarkBtn');
+      if (theme === 'warm') {
+        warmBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer bg-surface text-ink shadow-sm border border-stroke';
+        darkBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer text-inkMuted hover:text-ink';
+      } else {
+        darkBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer bg-surface text-ink shadow-sm border border-stroke';
+        warmBtn.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer text-inkMuted hover:text-ink';
+      }
+    }
+
+    async function loadAppState() {
+      allDecks = await localGetAll('decks');
+      allDecks.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      globalNotes = await localGetAll('globalNotes');
+      updateTagFilterOptions();
+      applyTagFilter(false);
+      renderGlobalNotes();
+    }
+
+    function updateTagFilterOptions() {
+      const select = document.getElementById('tagFilterSelect');
+      const currentVal = select.value;
+      const tags = [...new Set(allDecks.map(d => d.tag).filter(Boolean))];
+      select.innerHTML = `<option value="ALL">Todas as Tags (${allDecks.length})</option>`;
+      tags.forEach(tag => {
+        const count = allDecks.filter(d => d.tag === tag).length;
+        const opt = document.createElement('option');
+        opt.value = tag;
+        opt.textContent = `${tag} (${count})`;
+        select.appendChild(opt);
+      });
+      if ([...select.options].some(o => o.value === currentVal)) select.value = currentVal;
+    }
+
+    function applyTagFilter(resetDeck = true) {
+      activeTagFilter = document.getElementById('tagFilterSelect').value;
+      filteredDecks = activeTagFilter === 'ALL' ? [...allDecks] : allDecks.filter(d => d.tag === activeTagFilter);
+      document.getElementById('deckCountBadge').textContent = allDecks.length;
+      if (filteredDecks.length === 0) filteredDecks = [...allDecks];
+      if (resetDeck || activeDeckIndex >= filteredDecks.length) {
+        activeDeckIndex = 0;
+        activeSlideIndex = 0;
+      }
+      renderActiveStage();
+    }
+
+    function renderActiveStage() {
+      resetZoom('stage');
+      resetZoom('rotative');
+
+      if (filteredDecks.length === 0) {
+        document.getElementById('activeDeckTitle').textContent = 'Nenhum Deck cadastrado ainda';
+        document.getElementById('activeDeckTag').textContent = 'Vazio';
+        document.getElementById('slideCounterBadge').textContent = 'Prancha 00 / 00';
+        document.getElementById('activeSlideImg').src = '';
+        document.getElementById('slidePillsContainer').innerHTML = '';
+        document.getElementById('deckNotesList').innerHTML = '<p class="col-span-2 text-xs text-inkMuted">Importe um Deck para começar.</p>';
+        return;
+      }
+
+      const deck = filteredDecks[activeDeckIndex];
+      const totalSlides = deck.slides.length;
+      if (activeSlideIndex >= totalSlides) activeSlideIndex = 0;
+
+      const currentDataUrl = deck.slides[activeSlideIndex].dataUrl;
+      document.getElementById('activeDeckTag').textContent = deck.tag || 'Geral';
+      document.getElementById('activeDeckTitle').textContent = deck.title;
+      document.getElementById('slideCounterBadge').textContent = `Prancha ${String(activeSlideIndex + 1).padStart(2, '0')} / ${String(totalSlides).padStart(2, '0')}`;
+
+      const imgEl = document.getElementById('activeSlideImg');
+      imgEl.classList.remove('slide-fade');
+      void imgEl.offsetWidth;
+      imgEl.src = currentDataUrl;
+      imgEl.classList.add('slide-fade');
+
+      if (!document.getElementById('rotativeOverlay').classList.contains('hidden')) {
+        const rotImg = document.getElementById('rotativeImg');
+        rotImg.classList.remove('slide-fade');
+        void rotImg.offsetWidth;
+        rotImg.src = currentDataUrl;
+        rotImg.classList.add('slide-fade');
+        document.getElementById('rotativeDeckTitle').textContent = deck.title;
+        document.getElementById('rotativeSlideBadge').textContent = `${String(activeSlideIndex + 1).padStart(2, '0')} / ${String(totalSlides).padStart(2, '0')}`;
+      }
+
+      const pillsContainer = document.getElementById('slidePillsContainer');
+      pillsContainer.innerHTML = '';
+      deck.slides.forEach((_, idx) => {
+        const btn = document.createElement('button');
+        const isCurrent = idx === activeSlideIndex;
+        btn.className = isCurrent
+          ? 'px-2.5 py-1 rounded-lg bg-accent text-accentText font-mono text-xs font-bold shadow-sm cursor-pointer transition'
+          : 'px-2.5 py-1 rounded-lg bg-surface hover:bg-surfaceHover border border-stroke text-inkMuted font-mono text-xs cursor-pointer transition';
+        btn.textContent = String(idx + 1).padStart(2, '0');
+        btn.onclick = () => { activeSlideIndex = idx; resetTimerProgress(); renderActiveStage(); };
+        pillsContainer.appendChild(btn);
+      });
+
+      renderDeckNotes(deck);
+    }
+
+    function nextSlide(isAutoTick = false) {
+      if (filteredDecks.length === 0) return;
+      const currentDeck = filteredDecks[activeDeckIndex];
+      if (activeSlideIndex + 1 < currentDeck.slides.length) {
+        activeSlideIndex++;
+        resetTimerProgress();
+        renderActiveStage();
+      } else {
+        nextRandomDeck(isAutoTick);
+      }
+    }
+
+    function prevSlide() {
+      if (filteredDecks.length === 0) return;
+      if (activeSlideIndex > 0) {
+        activeSlideIndex--;
+        resetTimerProgress();
+        renderActiveStage();
+      } else {
+        showToast('Você já está na Prancha 01 deste conteúdo.');
+      }
+    }
+
+    function nextRandomDeck(isAutoTick = false) {
+      if (filteredDecks.length === 0) return;
+      if (filteredDecks.length === 1) {
+        activeSlideIndex = 0;
+        resetTimerProgress();
+        renderActiveStage();
+        if (!isAutoTick) showToast('Reiniciando Deck na Prancha 01');
+        return;
+      }
+      let randomIdx = activeDeckIndex;
+      while (randomIdx === activeDeckIndex) {
+        randomIdx = Math.floor(Math.random() * filteredDecks.length);
+      }
+      activeDeckIndex = randomIdx;
+      activeSlideIndex = 0;
+      resetTimerProgress();
+      renderActiveStage();
+      showToast(`Próximo Deck: ${filteredDecks[activeDeckIndex].title}`);
+    }
+
+    function buildStickyNoteHTML(note, scope) {
+      const colorClass = `pastel-${note.color || 'cream'}`;
+      const iconObj = SKETCH_ICONS[note.icon] || SKETCH_ICONS.bulb;
+      return `
+        <div onclick="openNoteEditor('${scope}', '${note.id}')" title="Clique para editar" class="group sticky-note-card ${colorClass} p-3.5 cursor-pointer select-none">
+          <div class="sticky-tape"></div>
+          <div class="flex items-start justify-between">
+            <div class="w-8 h-8 text-stone-800/90 shrink-0">${iconObj.svg}</div>
+            <button onclick="event.stopPropagation(); deleteStickyNote('${scope}', '${note.id}')" title="Remover post-it" class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-full bg-black/10 hover:bg-rose-600 hover:text-white text-stone-700 flex items-center justify-center text-xs transition cursor-pointer">×</button>
+          </div>
+          <p class="font-hand text-[16.5px] leading-[1.2] text-stone-900 line-clamp-5 my-auto pt-1">${escapeHTML(note.text)}</p>
+          <span class="text-[9px] font-mono uppercase tracking-wider text-stone-500/80">${iconObj.label}</span>
+        </div>
+      `;
+    }
+
+    function renderDeckNotes(deck) {
+      const container = document.getElementById('deckNotesList');
+      const notes = deck.notes || [];
+      document.getElementById('deckNotesCount').textContent = notes.length;
+      if (notes.length === 0) {
+        container.innerHTML = `<p class="col-span-2 text-xs text-inkMuted italic py-3">Nenhum post-it neste Deck. Clique em "+ Post-it" para criar.</p>`;
+        return;
+      }
+      container.innerHTML = notes.map(n => buildStickyNoteHTML(n, 'deck')).join('');
+    }
+
+    function renderGlobalNotes() {
+      const container = document.getElementById('globalNotesList');
+      if (globalNotes.length === 0) {
+        container.innerHTML = `<p class="col-span-2 text-xs text-inkMuted italic py-3">Fixe axiomas permanentes para manter sempre à vista.</p>`;
+        return;
+      }
+      container.innerHTML = globalNotes.map(n => buildStickyNoteHTML(n, 'global')).join('');
+    }
+
+    function initNoteIconGrid() {
+      const grid = document.getElementById('noteIconGrid');
+      grid.innerHTML = Object.entries(SKETCH_ICONS).map(([key, item]) => `
+        <button type="button" onclick="setEditorIcon('${key}')" data-icon="${key}" title="${item.label}" class="p-2 rounded-xl bg-base hover:bg-surfaceHover border border-stroke flex flex-col items-center gap-1 text-ink transition cursor-pointer">
+          <div class="w-6 h-6">${item.svg}</div>
+          <span class="text-[9px] font-mono text-inkMuted truncate w-full text-center">${item.label.split(' ')[0]}</span>
+        </button>
+      `).join('');
+    }
+
+    function openNoteEditor(scope, noteId = null) {
+      editorState.scope = scope;
+      editorState.noteId = noteId;
+      let existingNote = null;
+      if (noteId) {
+        existingNote = scope === 'deck'
+          ? (filteredDecks[activeDeckIndex]?.notes || []).find(n => n.id === noteId)
+          : globalNotes.find(n => n.id === noteId);
+      }
+      document.getElementById('noteEditorTitle').textContent = existingNote ? 'Editar Sticky Note' : (scope === 'deck' ? 'Novo Post-it neste Deck' : 'Novo Post-it Fixo');
+      document.getElementById('noteEditorInput').value = existingNote ? existingNote.text : '';
+      setEditorColor(existingNote ? existingNote.color : (scope === 'deck' ? 'cream' : 'peach'));
+      setEditorIcon(existingNote ? existingNote.icon : 'bulb');
+      updateNoteLivePreview();
+      document.getElementById('noteEditorModal').classList.remove('hidden');
+      document.getElementById('noteEditorInput').focus();
+    }
+
+    function closeNoteEditor() { document.getElementById('noteEditorModal').classList.add('hidden'); }
+
+    function setEditorColor(color) {
+      editorState.color = color;
+      document.querySelectorAll('#noteColorGrid button').forEach(btn => {
+        btn.classList.toggle('ring-2', btn.dataset.color === color);
+        btn.classList.toggle('ring-accent', btn.dataset.color === color);
+      });
+      updateNoteLivePreview();
+    }
+
+    function setEditorIcon(iconKey) {
+      editorState.icon = iconKey;
+      document.querySelectorAll('#noteIconGrid button').forEach(btn => {
+        const active = btn.dataset.icon === iconKey;
+        btn.classList.toggle('border-accent', active);
+        btn.classList.toggle('bg-accent/10', active);
+      });
+      updateNoteLivePreview();
+    }
+
+    function updateNoteLivePreview() {
+      document.getElementById('noteLivePreview').className = `sticky-note-card pastel-${editorState.color} w-48 p-4 select-none`;
+      document.getElementById('notePreviewIcon').innerHTML = (SKETCH_ICONS[editorState.icon] || SKETCH_ICONS.bulb).svg;
+      document.getElementById('notePreviewText').textContent = document.getElementById('noteEditorInput').value.trim() || 'Escreva um axioma curto para lembrar...';
+    }
+
+    async function saveNoteFromEditor() {
+      const text = document.getElementById('noteEditorInput').value.trim();
+      if (!text) return showToast('Digite o texto do post-it.');
+      const notePayload = {
+        id: editorState.noteId || `${editorState.scope}-${Date.now()}`,
+        text,
+        color: editorState.color,
+        icon: editorState.icon
+      };
+      if (editorState.scope === 'deck') {
+        if (filteredDecks.length === 0) return;
+        const deck = filteredDecks[activeDeckIndex];
+        deck.notes = deck.notes || [];
+        const idx = deck.notes.findIndex(n => n.id === notePayload.id);
+        if (idx !== -1) deck.notes[idx] = notePayload;
+        else deck.notes.unshift(notePayload);
+        await persistDeck(deck);
+        renderDeckNotes(deck);
+      } else {
+        const idx = globalNotes.findIndex(n => n.id === notePayload.id);
+        if (idx !== -1) globalNotes[idx] = notePayload;
+        else globalNotes.unshift(notePayload);
+        await persistGlobalNote(notePayload);
+        renderGlobalNotes();
+      }
+      closeNoteEditor();
+      showToast('Post-it salvo!');
+    }
+
+    async function deleteStickyNote(scope, noteId) {
+      if (scope === 'deck') {
+        const deck = filteredDecks[activeDeckIndex];
+        deck.notes = (deck.notes || []).filter(n => n.id !== noteId);
+        await persistDeck(deck);
+        renderDeckNotes(deck);
+      } else {
+        globalNotes = globalNotes.filter(n => n.id !== noteId);
+        await removeGlobalNote(noteId);
+        renderGlobalNotes();
+      }
+      showToast('Post-it removido.');
+    }
+
+    /* =========================================================================
+       7. CRIAR & EDITAR DECK (UPLOAD + CTRL+V + REORDENAR SLIDES + GEMINI AI)
+       ========================================================================= */
+    function openImportModal(deckToEdit = null) {
+      editingDeckId = deckToEdit ? deckToEdit.id : null;
+      const modalTitle = document.getElementById('importModalTitle');
+      const saveBtn = document.getElementById('saveDeckBtn');
+
+      if (deckToEdit) {
+        modalTitle.textContent = `Editar Deck: ${deckToEdit.title}`;
+        saveBtn.textContent = 'Salvar Alterações do Deck';
+        document.getElementById('newDeckTitle').value = deckToEdit.title || '';
+        document.getElementById('newDeckTag').value = deckToEdit.tag || '';
+        document.getElementById('newDeckNotes').value = (deckToEdit.notes || []).map(n => n.text).join('\n');
+        stagedFiles = deckToEdit.slides.map(s => ({ ...s }));
+        window._editingOriginalNotes = deckToEdit.notes || [];
+        renderStagedPreview();
+      } else {
+        modalTitle.textContent = 'Importar Novo Deck de Pranchas';
+        saveBtn.textContent = 'Salvar Deck no Mural';
+        document.getElementById('newDeckTitle').value = '';
+        document.getElementById('newDeckTag').value = '';
+        document.getElementById('newDeckNotes').value = '';
+        window._editingOriginalNotes = null;
+        clearStagedFiles();
+      }
+
+      document.getElementById('importModal').classList.remove('hidden');
+    }
+
+    function editDeckById(deckId) {
+      const deck = allDecks.find(d => d.id === deckId);
+      if (!deck) return;
+      closeLibraryModal();
+      openImportModal(deck);
+    }
+
+    function closeImportModal() {
+      document.getElementById('importModal').classList.add('hidden');
+      editingDeckId = null;
+      clearStagedFiles();
+    }
+
+    function clearStagedFiles() {
+      stagedFiles = [];
+      document.getElementById('stagedList').innerHTML = '';
+      document.getElementById('stagedSlidesContainer').classList.add('hidden');
+      document.getElementById('fileInput').value = '';
+    }
+
+    function naturalCompare(a, b) {
+      return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+    }
+
+    document.addEventListener('paste', (e) => {
+      if (document.getElementById('importModal').classList.contains('hidden')) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      const pastedImages = [];
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const blob = item.getAsFile();
+          if (blob) {
+            const nextNum = String(stagedFiles.length + pastedImages.length + 1).padStart(2, '0');
+            pastedImages.push(new File([blob], `prancha-colada-${nextNum}.png`, { type: blob.type }));
+          }
+        }
+      }
+      if (pastedImages.length > 0) {
+        e.preventDefault();
+        handleFilesSelected(pastedImages, true);
+        showToast(`${pastedImages.length} prancha(s) colada(s) na sequência!`);
+      }
+    });
+
+    function handleFilesSelected(fileList, isPasted = false) {
+      const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+      if (files.length === 0) return;
+      if (!isPasted) files.sort(naturalCompare);
+      const wasEmpty = stagedFiles.length === 0;
+
+      const readers = files.map(file => new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+          const optimizedUrl = await compressImageDataURL(e.target.result);
+          resolve({ name: file.name, dataUrl: optimizedUrl });
+        };
+        reader.readAsDataURL(file);
+      }));
+
+      Promise.all(readers).then(results => {
+        stagedFiles = isPasted ? [...stagedFiles, ...results] : [...stagedFiles, ...results].sort(naturalCompare);
+        renderStagedPreview();
+        if (wasEmpty && stagedFiles.length > 0) analyzeStagedWithGemini(false);
+      });
+    }
+
+    function renderStagedPreview() {
+      const container = document.getElementById('stagedSlidesContainer');
+      const list = document.getElementById('stagedList');
+      document.getElementById('stagedCountLabel').textContent = `${stagedFiles.length} prancha(s) em ordem sequencial`;
+      container.classList.remove('hidden');
+      list.innerHTML = stagedFiles.map((item, idx) => `
+        <div class="relative bg-surface border border-stroke rounded-xl p-1.5 flex flex-col gap-1">
+          <span class="absolute top-2.5 left-2.5 px-1.5 py-0.5 rounded bg-black/80 text-amber-400 font-mono text-[10px] font-bold">#${String(idx + 1).padStart(2, '0')}</span>
+          <div class="absolute top-2.5 right-2.5 flex items-center gap-1">
+            ${idx > 0 ? `<button type="button" onclick="moveStagedItem(${idx}, -1)" title="Mover para esquerda" class="w-5 h-5 rounded bg-black/80 text-white hover:bg-amber-500 hover:text-black flex items-center justify-center text-[10px] cursor-pointer">←</button>` : ''}
+            ${idx < stagedFiles.length - 1 ? `<button type="button" onclick="moveStagedItem(${idx}, 1)" title="Mover para direita" class="w-5 h-5 rounded bg-black/80 text-white hover:bg-amber-500 hover:text-black flex items-center justify-center text-[10px] cursor-pointer">→</button>` : ''}
+            <button type="button" onclick="removeStagedItem(${idx})" title="Remover prancha" class="w-5 h-5 rounded bg-black/80 text-rose-400 hover:bg-rose-500 hover:text-white flex items-center justify-center text-xs cursor-pointer">×</button>
+          </div>
+          <img src="${item.dataUrl}" class="w-full h-24 object-cover rounded-lg" />
+          <span class="text-[10px] font-mono text-inkMuted truncate">${escapeHTML(item.name)}</span>
+        </div>
+      `).join('');
+    }
+
+    function moveStagedItem(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= stagedFiles.length) return;
+      const temp = stagedFiles[idx];
+      stagedFiles[idx] = stagedFiles[target];
+      stagedFiles[target] = temp;
+      renderStagedPreview();
+    }
+
+    function removeStagedItem(idx) {
+      stagedFiles.splice(idx, 1);
+      if (stagedFiles.length === 0) clearStagedFiles();
+      else renderStagedPreview();
+    }
+
+    async function analyzeStagedWithGemini(forceOverwrite = false) {
+      if (stagedFiles.length === 0 || isAnalyzingAI) return;
+      const titleInput = document.getElementById('newDeckTitle');
+      const tagInput = document.getElementById('newDeckTag');
+      const notesInput = document.getElementById('newDeckNotes');
+      if (!forceOverwrite && titleInput.value.trim() && notesInput.value.trim()) return;
+
+      isAnalyzingAI = true;
+      const statusEl = document.getElementById('aiStatusIndicator');
+      const btnText = document.getElementById('aiAnalyzeBtnText');
+      statusEl.classList.remove('hidden');
+      btnText.textContent = 'Gerando 3–6 notas...';
+
+      try {
+        const imageParts = stagedFiles.slice(0, 3).map(slide => {
+          const match = slide.dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+          return match ? { inlineData: { mimeType: match[1], data: match[2] } } : null;
+        }).filter(Boolean);
+
+        const prompt = `Analise estas pranchas de resumo visual e extraia:
+1. "title": Um título claro e direto para este conteúdo (máx 65 caracteres).
+2. "tag": Uma única categoria em português (Mentalidade, Produtividade, Comunicação, Psicologia, Estudos, Filosofia, Negócios ou Saúde).
+3. "notes": Gere obrigatoriamente de 4 a 6 axiomas práticos, profundos e memoráveis (máx 125 caracteres cada) cobrindo os principais conceitos dessas pranchas, para virarem sticky notes coloridos de revisão rápida. Associe cada nota ao melhor ícone entre: water, hourglass, seed, stones, compass, brain, target, scale, flame, bulb.`;
+
+        const payload = {
+          contents: [{ role: 'user', parts: [{ text: prompt }, ...imageParts] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                title: { type: 'STRING' },
+                tag: { type: 'STRING' },
+                notes: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      text: { type: 'STRING' },
+                      icon: { type: 'STRING' }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        };
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+        let resultData = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          if (res.ok) { resultData = await res.json(); break; }
+          await new Promise(r => setTimeout(r, 1000 * Math.pow(2, attempt)));
+        }
+
+        const rawJson = resultData?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (rawJson) {
+          const parsed = JSON.parse(rawJson);
+          if ((forceOverwrite || !titleInput.value.trim()) && parsed.title) titleInput.value = parsed.title;
+          if ((forceOverwrite || !tagInput.value.trim()) && parsed.tag) tagInput.value = parsed.tag;
+          if ((forceOverwrite || !notesInput.value.trim()) && Array.isArray(parsed.notes) && parsed.notes.length > 0) {
+            const slicedNotes = parsed.notes.slice(0, 6);
+            notesInput.value = slicedNotes.map(n => n.text).join('\n');
+            window._aiSuggestedNoteIcons = slicedNotes.map(n => SKETCH_ICONS[n.icon] ? n.icon : 'bulb');
+          }
+          showToast(`✨ IA gerou ${parsed.notes?.length || 4} post-its e identificou o Deck!`);
+        } else {
+          applyFallbackMetadata();
+        }
+      } catch (err) {
+        applyFallbackMetadata();
+      } finally {
+        isAnalyzingAI = false;
+        statusEl.classList.add('hidden');
+        btnText.textContent = 'Gerar 3–6 Notas com IA';
+      }
+    }
+
+    function applyFallbackMetadata() {
+      const titleInput = document.getElementById('newDeckTitle');
+      const tagInput = document.getElementById('newDeckTag');
+      if (!titleInput.value.trim() && stagedFiles[0]) {
+        const clean = stagedFiles[0].name.replace(/\.[^/.]+$/, '').replace(/[-_]?prancha[-_]?(colada[-_]?)?\d+/i, '').replace(/[-_]/g, ' ').trim();
+        titleInput.value = clean || `Resumo Visual (${new Date().toLocaleDateString('pt-BR')})`;
+      }
+      if (!tagInput.value.trim()) tagInput.value = 'Geral';
+    }
+
+    async function saveNewDeck() {
+      if (stagedFiles.length === 0) return showToast('Adicione ou cole pelo menos 1 imagem.');
+      const saveBtn = document.getElementById('saveDeckBtn');
+      const prevBtnText = saveBtn.textContent;
+      saveBtn.textContent = 'Salvando...';
+      saveBtn.disabled = true;
+
+      try {
+        applyFallbackMetadata();
+        const title = document.getElementById('newDeckTitle').value.trim();
+        const tag = document.getElementById('newDeckTag').value.trim() || 'Geral';
+        const rawNotes = document.getElementById('newDeckNotes').value.trim();
+
+        const existingDeck = editingDeckId ? allDecks.find(d => d.id === editingDeckId) : null;
+        const suggestedIcons = window._aiSuggestedNoteIcons || ['bulb', 'target', 'compass', 'brain', 'flame', 'scale'];
+        const prevNotes = window._editingOriginalNotes || [];
+
+        const notes = rawNotes
+          ? rawNotes.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 6).map((text, idx) => {
+              const matchedExisting = prevNotes.find(n => n.text === text) || prevNotes[idx];
+              return {
+                id: matchedExisting?.id || `note-${Date.now()}-${idx}`,
+                text,
+                color: matchedExisting?.color || PASTEL_COLORS[idx % PASTEL_COLORS.length],
+                icon: window._aiSuggestedNoteIcons ? (suggestedIcons[idx] || 'bulb') : (matchedExisting?.icon || suggestedIcons[idx] || 'bulb')
+              };
+            })
+          : [];
+
+        const deckPayload = {
+          id: existingDeck ? existingDeck.id : 'deck-' + Date.now(),
+          title,
+          tag,
+          createdAt: existingDeck ? existingDeck.createdAt : Date.now(),
+          slides: stagedFiles,
+          notes
+        };
+
+        await persistDeck(deckPayload);
+        document.getElementById('newDeckTitle').value = '';
+        document.getElementById('newDeckTag').value = '';
+        document.getElementById('newDeckNotes').value = '';
+        window._aiSuggestedNoteIcons = null;
+        window._editingOriginalNotes = null;
+        closeImportModal();
+
+        await loadAppState();
+        const targetIndex = filteredDecks.findIndex(d => d.id === deckPayload.id);
+        if (targetIndex !== -1) {
+          activeDeckIndex = targetIndex;
+          if (activeSlideIndex >= deckPayload.slides.length) activeSlideIndex = 0;
+          resetTimerProgress();
+          renderActiveStage();
+        }
+        showToast(existingDeck ? `Deck "${title}" atualizado!` : `Deck "${title}" salvo!`);
+      } finally {
+        saveBtn.textContent = prevBtnText;
+        saveBtn.disabled = false;
+      }
+    }
+
+    /* =========================================================================
+       8. BIBLIOTECA, CLOUD MODAL & LUPA FIXA / TELA CHEIA ROTATIVA
+       ========================================================================= */
+    function openLibraryModal() {
+      document.getElementById('libraryTotalCount').textContent = allDecks.length;
+      const list = document.getElementById('libraryList');
+      list.innerHTML = allDecks.map(deck => {
+        const isCurrent = filteredDecks[activeDeckIndex]?.id === deck.id;
+        return `
+          <div class="bg-base border ${isCurrent ? 'border-accent' : 'border-stroke'} rounded-xl p-3 flex gap-3 items-center justify-between">
+            <div class="flex items-center gap-3 min-w-0">
+              <img src="${deck.slides[0]?.dataUrl || ''}" class="w-16 h-12 object-cover rounded-lg border border-stroke shrink-0 bg-surface" />
+              <div class="min-w-0">
+                <span class="text-[10px] font-mono text-accent font-semibold uppercase">${escapeHTML(deck.tag || 'Geral')} • ${deck.slides.length} prancha(s)</span>
+                <h4 class="text-xs sm:text-sm font-semibold text-ink truncate">${escapeHTML(deck.title)}</h4>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="launchDeckById('${deck.id}')" class="px-2.5 py-1.5 rounded-lg bg-accent/15 hover:bg-accent text-accent hover:text-accentText font-mono text-xs font-semibold transition cursor-pointer">Abrir</button>
+              <button onclick="editDeckById('${deck.id}')" title="Editar título, tag, notas e adicionar/reordenar pranchas" class="px-2.5 py-1.5 rounded-lg bg-surface hover:bg-surfaceHover border border-stroke text-ink font-mono text-xs font-medium transition cursor-pointer">Editar</button>
+              <button onclick="deleteDeckById('${deck.id}')" title="Excluir Deck" class="p-1.5 rounded-lg hover:bg-rose-500/15 text-inkMuted hover:text-rose-600 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14z"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('libraryModal').classList.remove('hidden');
+    }
+
+    function closeLibraryModal() { document.getElementById('libraryModal').classList.add('hidden'); }
+
+    function launchDeckById(deckId) {
+      document.getElementById('tagFilterSelect').value = 'ALL';
+      applyTagFilter(false);
+      const idx = filteredDecks.findIndex(d => d.id === deckId);
+      if (idx !== -1) { activeDeckIndex = idx; activeSlideIndex = 0; resetTimerProgress(); renderActiveStage(); }
+      closeLibraryModal();
+    }
+
+    async function deleteDeckById(deckId) {
+      await removeDeck(deckId);
+      await loadAppState();
+      openLibraryModal();
+      showToast('Deck removido.');
+    }
+
+    async function exportBackupJSON() {
+      const payload = { exportedAt: new Date().toISOString(), decks: await localGetAll('decks'), globalNotes: await localGetAll('globalNotes') };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mural-standby-v3-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON exportado!');
+    }
+
+    function importBackupJSON(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data.decks)) for (const deck of data.decks) await persistDeck(deck);
+          if (Array.isArray(data.globalNotes)) for (const note of data.globalNotes) await persistGlobalNote(note);
+          await loadAppState();
+          closeLibraryModal();
+          showToast('Backup restaurado com sucesso!');
+        } catch (err) {
+          showToast('Erro ao ler arquivo de backup.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Modal Cloud Sync
+    function openCloudModal() {
+      document.getElementById('workspaceCodeInput').value = localStorage.getItem('mural_workspace_code') || 'meu-mural-principal';
+      document.getElementById('firebaseConfigInput').value = localStorage.getItem('mural_firebase_config') || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+      updateGoogleAuthUI();
+      document.getElementById('cloudModal').classList.remove('hidden');
+    }
+    function closeCloudModal() { document.getElementById('cloudModal').classList.add('hidden'); }
+
+    function disconnectCloud() {
+      localStorage.removeItem('mural_firebase_config');
+      cloudConnected = false;
+      updateCloudUI(false);
+      showToast('Desconectado da nuvem.');
+    }
+
+    // Lupa Fixa (Static Zoom Modal)
+    function openStaticZoom() {
+      if (filteredDecks.length === 0) return;
+      pausedBeforeStaticZoom = isPaused;
+      if (!isPaused) { isPaused = true; syncPauseButtonsUI(); }
+      resetZoom('static');
+      updateStaticZoomContent();
+      document.getElementById('staticZoomModal').classList.remove('hidden');
+    }
+
+    function updateStaticZoomContent() {
+      const deck = filteredDecks[activeDeckIndex];
+      if (!deck) return;
+      resetZoom('static');
+      document.getElementById('staticZoomImg').src = deck.slides[activeSlideIndex].dataUrl;
+    }
+
+    function closeStaticZoom() {
+      document.getElementById('staticZoomModal').classList.add('hidden');
+      if (!pausedBeforeStaticZoom && isPaused) { isPaused = false; syncPauseButtonsUI(); }
+    }
+
+    // Tela Cheia Rotativa
+    function openRotativeFullscreen() {
+      if (filteredDecks.length === 0) return;
+      const overlay = document.getElementById('rotativeOverlay');
+      overlay.classList.remove('hidden');
+      if (timerSeconds === 0) { document.getElementById('timerSelect').value = '120'; changeTimerInterval(); }
+      if (isPaused) { isPaused = false; syncPauseButtonsUI(); }
+      renderActiveStage();
+      updateTimerUI();
+      showRotativeHUD();
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+    }
+
+    function closeRotativeFullscreen() {
+      document.getElementById('rotativeOverlay').classList.add('hidden');
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function showRotativeHUD() {
+      const overlay = document.getElementById('rotativeOverlay');
+      overlay.classList.add('rotative-active');
+      clearTimeout(hudHideTimeout);
+      hudHideTimeout = setTimeout(() => overlay.classList.remove('rotative-active'), 2800);
+    }
+
+    /* =========================================================================
+       9. TEMPORIZADOR AMBIENTAL & ATALHOS
+       ========================================================================= */
+    function startAmbientTimer() {
+      if (timerIntervalId) clearInterval(timerIntervalId);
+      timerIntervalId = setInterval(() => {
+        if (isPaused || timerSeconds === 0) return;
+        remainingSeconds--;
+        updateTimerUI();
+        if (remainingSeconds <= 0) nextSlide(true);
+      }, 1000);
+    }
+
+    function changeTimerInterval() {
+      timerSeconds = parseInt(document.getElementById('timerSelect').value, 10);
+      resetTimerProgress();
+    }
+
+    function resetTimerProgress() {
+      remainingSeconds = timerSeconds;
+      updateTimerUI();
+    }
+
+    function togglePause() {
+      isPaused = !isPaused;
+      syncPauseButtonsUI();
+      showToast(isPaused ? 'Rotação pausada' : 'Rotação retomada');
+    }
+
+    function syncPauseButtonsUI() {
+      document.getElementById('pauseIcon').classList.toggle('hidden', isPaused);
+      document.getElementById('playIcon').classList.toggle('hidden', !isPaused);
+      const rotPause = document.getElementById('rotPauseIcon');
+      const rotPlay = document.getElementById('rotPlayIcon');
+      if (rotPause && rotPlay) {
+        rotPause.classList.toggle('hidden', isPaused);
+        rotPlay.classList.toggle('hidden', !isPaused);
+      }
+    }
+
+    function updateTimerUI() {
+      const label = document.getElementById('countdownLabel');
+      const bar = document.getElementById('ambientProgressBar');
+      const rotLabel = document.getElementById('rotativeCountdown');
+      const rotBar = document.getElementById('rotativeProgressBar');
+
+      if (timerSeconds === 0) {
+        label.textContent = 'MANUAL';
+        bar.style.width = '0%';
+        if (rotLabel) rotLabel.textContent = 'MANUAL';
+        if (rotBar) rotBar.style.width = '0%';
+        return;
+      }
+      const mins = Math.floor(remainingSeconds / 60);
+      const secs = remainingSeconds % 60;
+      const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      label.textContent = formatted;
+      if (rotLabel) rotLabel.textContent = formatted;
+
+      const pct = ((timerSeconds - remainingSeconds) / timerSeconds) * 100;
+      const widthStr = `${Math.min(100, Math.max(0, pct))}%`;
+      bar.style.width = widthStr;
+      if (rotBar) rotBar.style.width = widthStr;
+    }
+
+    function toggleCleanMode() {
+      document.body.classList.toggle('clean-mode');
+      document.getElementById('exitCleanModeBtn').classList.toggle('hidden', !document.body.classList.contains('clean-mode'));
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      clearTimeout(toast._hideTimer);
+      toast._hideTimer = setTimeout(() => toast.classList.add('opacity-0'), 2800);
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // Expõe funções no escopo global para os botões HTML
+    Object.assign(window, {
+      setTheme, changeTimerInterval, togglePause, applyTagFilter,
+      openImportModal, editDeckById, closeImportModal, clearStagedFiles, handleFilesSelected,
+      moveStagedItem, removeStagedItem, analyzeStagedWithGemini, saveNewDeck,
+      openLibraryModal, closeLibraryModal, launchDeckById, deleteDeckById,
+      exportBackupJSON, importBackupJSON,
+      openCloudModal, closeCloudModal, connectCloudFromForm, disconnectCloud, handleGoogleAuthAction,
+      openNoteEditor, closeNoteEditor, setEditorColor, setEditorIcon,
+      updateNoteLivePreview, saveNoteFromEditor, deleteStickyNote,
+      prevSlide, nextSlide, nextRandomDeck, toggleStageFitMode, toggleNotesSidebar,
+      adjustZoom, resetZoom, openStaticZoom, updateStaticZoomContent, closeStaticZoom,
+      openRotativeFullscreen, closeRotativeFullscreen, showRotativeHUD, toggleCleanMode
+    });
+
+    // Drag & Drop Listeners
+    const dropZone = document.getElementById('dropZone');
+    ['dragenter', 'dragover'].forEach(evt => dropZone.addEventListener(evt, (e) => { e.preventDefault(); dropZone.classList.add('border-accent', 'bg-accent/5'); }));
+    ['dragleave', 'drop'].forEach(evt => dropZone.addEventListener(evt, (e) => { e.preventDefault(); dropZone.classList.remove('border-accent', 'bg-accent/5'); }));
+    dropZone.addEventListener('drop', (e) => handleFilesSelected(e.dataTransfer.files, false));
+
+    // Atalhos de Teclado (Inclui Setas ↑↓ para mover imagem preenchida/ampliada)
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+      const isRotativeOpen = !document.getElementById('rotativeOverlay').classList.contains('hidden');
+      const isStaticOpen = !document.getElementById('staticZoomModal').classList.contains('hidden');
+      const activeTarget = isRotativeOpen ? 'rotative' : (isStaticOpen ? 'static' : 'stage');
+
+      if (e.key === 'ArrowUp') {
+        if (zoomStates[activeTarget].scale > 1 || (activeTarget === 'stage' && stageFillMode === 'fill')) {
+          e.preventDefault();
+          panImageBy(activeTarget, 0, 75);
+        }
+      } else if (e.key === 'ArrowDown') {
+        if (zoomStates[activeTarget].scale > 1 || (activeTarget === 'stage' && stageFillMode === 'fill')) {
+          e.preventDefault();
+          panImageBy(activeTarget, 0, -75);
+        }
+      } else if (e.key === 'ArrowRight') {
+        nextSlide(false);
+        if (isStaticOpen) updateStaticZoomContent();
+      } else if (e.key === 'ArrowLeft') {
+        prevSlide();
+        if (isStaticOpen) updateStaticZoomContent();
+      } else if (e.key === '+' || e.key === '=') {
+        adjustZoom(activeTarget, activeTarget === 'stage' ? 0.25 : 0.35);
+      } else if (e.key === '-') {
+        adjustZoom(activeTarget, activeTarget === 'stage' ? -0.25 : -0.35);
+      } else if (e.key === 'Escape') {
+        if (isStaticOpen) closeStaticZoom();
+        if (isRotativeOpen) closeRotativeFullscreen();
+        if (!document.getElementById('noteEditorModal').classList.contains('hidden')) closeNoteEditor();
+        if (!document.getElementById('cloudModal').classList.contains('hidden')) closeCloudModal();
+        if (document.body.classList.contains('clean-mode')) toggleCleanMode();
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && !document.getElementById('rotativeOverlay').classList.contains('hidden')) {
+        document.getElementById('rotativeOverlay').classList.add('hidden');
+      }
+    });
+
+    // Inicialização
+    window.onload = async () => {
+      setTheme(localStorage.getItem('mural_theme') || 'warm');
+      initNoteIconGrid();
+      initSplitResizer();
+      setupInteractiveZoom('stage');
+      setupInteractiveZoom('static');
+      setupInteractiveZoom('rotative');
+
+      await initLocalDB();
+
+      // Conecta automaticamente usando a configuração salva ou o projeto padrão embutido (diario-ce07d)
+      let connected = false;
+      const savedFbCfg = localStorage.getItem('mural_firebase_config');
+      const targetConfig = savedFbCfg ? JSON.parse(savedFbCfg) : DEFAULT_FIREBASE_CONFIG;
+      try {
+        const res = await initCloudConnection(targetConfig, getWorkspaceSlug(), true);
+        connected = res.ok;
+      } catch (e) {}
+
+      if (!connected) {
+        await seedInitialDataIfEmpty();
+      }
+      await loadAppState();
+      updateTimerUI();
+      startAmbientTimer();
+    };
+  </script>
+</body>
+</html>
